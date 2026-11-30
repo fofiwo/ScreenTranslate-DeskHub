@@ -77,20 +77,25 @@ public sealed class PromptClassificationTests : IDisposable
         Assert.Equal(2, LibraryStore.FilterPrompts(state, "视觉还原", []).Count());
     }
 
-    [Fact]
-    public async Task ClassificationReadsFullContentAndReturnsValidatedMetadataWithoutMutatingInput()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClassificationReadsFullContentAndReturnsValidatedMetadataWithoutMutatingInput(bool manualCategory)
     {
-        var prompt = new LibraryPrompt { Content = new string('字', 12500) + "最后的参考图要求" };
+        var originalCategory = manualCategory ? "界面设计" : "";
+        var prompt = new LibraryPrompt { Content = new string('字', 12500) + "最后的参考图要求", Category = originalCategory, CategoryManual = manualCategory };
         using var http = new LibraryHttp(new Handler(request =>
         {
             var payload = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             using var json = JsonDocument.Parse(payload);
             Assert.Contains("最后的参考图要求", json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString());
-            return Answer(new { categories = new[] { new { name = "视觉还原", description = "对照参考图修正视觉差异" } }, assignments = new[] { new { id = prompt.Id, category = "视觉还原", tags = new[] { "截图对比" }, reason = "对齐参考图" } } });
+            var tags = new[] { manualCategory ? originalCategory : "视觉还原", "截图对比", "GSAP", "gsap", "UI  动效", "耗时限制" };
+            return Answer(new { categories = new[] { new { name = "视觉还原", description = "对照参考图修正视觉差异" } }, assignments = new[] { new { id = prompt.Id, category = "视觉还原", tags, reason = "对齐参考图" } } });
         }));
         var result = await http.ClassifyAsync(new() { Endpoint = "http://localhost/v1", Model = "fixture" }, [prompt], []);
         Assert.Equal("视觉还原", result.Single().Category);
-        Assert.Empty(prompt.Category);
+        Assert.Equal(["截图对比", "GSAP", "UI 动效"], result.Single().Tags);
+        Assert.Equal(originalCategory, prompt.Category);
         Assert.Empty(prompt.Tags);
     }
 

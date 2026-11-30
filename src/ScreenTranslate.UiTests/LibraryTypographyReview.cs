@@ -52,7 +52,9 @@ public sealed partial class ScreenTranslateShellTests
                 var fonts = RenderedFonts(preview);
                 Assert.Contains(fonts, name => name.Contains("YaHei", StringComparison.OrdinalIgnoreCase));
                 Assert.DoesNotContain(fonts, name => name.Contains("SimSun", StringComparison.OrdinalIgnoreCase));
-                Assert.True(Contrast(((SolidColorBrush)preview.Foreground).Color, ((SolidColorBrush)preview.Background).Color) >= 4.5);
+                var bodyFrame = (Border)window.FindName("PromptBodyFrame");
+                Assert.True(Contrast(((SolidColorBrush)preview.Foreground).Color, ((SolidColorBrush)bodyFrame.Background).Color) >= 4.5);
+                AssertInside(bodyFrame, preview);
                 AssertInside(root, preview);
                 Assert.True(preview.ActualHeight >= 70, "The smallest window must keep several body lines visible.");
                 preview.ScrollToEnd();
@@ -179,7 +181,9 @@ public sealed partial class ScreenTranslateShellTests
                 var listGrid = Assert.IsType<Grid>(listPane.Child);
                 Assert.Equal(new Thickness(2), frame.BorderThickness);
                 Assert.Null(listPane.Background);
-                Assert.Null(Assert.IsType<Border>(listGrid.Children[0]).Background);
+                var count = Visuals<TextBlock>(listGrid).Single(text => text.Name is "PromptCount" or "ModelCount");
+                var listHeader = Assert.IsType<Border>(VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(count)));
+                Assert.Null(listHeader.Background);
             }
         }
         finally { window.CloseForTests(); }

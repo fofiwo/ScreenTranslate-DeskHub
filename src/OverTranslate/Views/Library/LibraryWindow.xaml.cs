@@ -38,6 +38,11 @@ public partial class LibraryWindow : Window
     private readonly HashSet<string> _refreshing = [];
     private readonly HashSet<string> _summarizing = [];
     private readonly HashSet<string> _selectedTags = [];
+    private IReadOnlyList<TagChoice> _tagChoices = [];
+    internal sealed record TagChoice(string Name, int Count)
+    {
+        public string Label => $"{Name} · {Count} 条提示词";
+    }
     private bool _loading;
     private bool _ready;
     private bool _shutdown;
@@ -81,6 +86,8 @@ public partial class LibraryWindow : Window
         _http = http ?? new();
         _copy = copy ?? (text => LibraryClipboard.SetText(text, new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle()));
         InitializeComponent();
+        _promptHoverOpenTimer.Tick += (_, _) => OpenPendingPromptHover();
+        _promptHoverCloseTimer.Tick += (_, _) => ClosePromptHoverCard();
         _rankTimer.Tick += (_, _) => RankCopiedPrompts();
         _copyFeedbackTimer.Tick += (_, _) => ResetCopyFeedback();
         _saveNoticeTimer.Tick += (_, _) => DismissSaveNotice();
@@ -92,7 +99,7 @@ public partial class LibraryWindow : Window
             try { await ReloadViewsAsync(); }
             catch (Exception ex) { if (!_shutdown) Notice(Error(ex), true); }
         };
-        Deactivated += (_, _) => { Topmost = false; CancelPendingCopy(); ResetCopyFeedback(); };
+        Deactivated += (_, _) => { Topmost = false; CancelPendingCopy(); ResetCopyFeedback(); HidePromptHover(); };
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) { CancelPendingCopy(); ResetCopyFeedback(); _rankTimer.Stop(); }
@@ -253,7 +260,10 @@ public partial class LibraryWindow : Window
         { CloseSuggestedCategory_Click(sender, e); e.Handled = true; return; }
         if (CategoryPlanLayer.Visibility == Visibility.Visible)
         { CategoryPlanClose_Click(sender, e); e.Handled = true; return; }
-        if (EditorLayer.Visibility == Visibility.Visible) CancelEditor_Click(sender, e); else Hide();
+        if (EditorLayer.Visibility == Visibility.Visible) CancelEditor_Click(sender, e);
+        else if (TagFilterToggle.IsVisible && TagFilterToggle.IsChecked == true) CloseTagFilters();
+        else if (PromptHoverCard.IsVisible) HidePromptHover();
+        else Hide();
         e.Handled = true;
     }
 
@@ -470,23 +480,50 @@ public partial class LibraryWindow : Window
             _promptOrder = state.Prompts.Select((p, index) => (p.Id, index))
                 .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().index);
             var promptId = (PromptList.SelectedItem as LibraryPrompt)?.Id;
-            var tags = state.Prompts.Where(p => _activeCategory is null || p.Category == _activeCategory).SelectMany(p => p.Tags).Distinct().Order(StringComparer.CurrentCulture).ToList();
-            _selectedTags.IntersectWith(tags);
-            TagFilterLabel.Text = _selectedTags.Count > 0 ? $"细分标签（{_selectedTags.Count}）" : "细分标签";
-            TagFilters.ItemsSource = tags.Where(t => t.Contains(TagSearch.Text, StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var tag in _selectedTags) if (TagFilters.Items.Contains(tag)) TagFilters.SelectedItems.Add(tag);
+            var categoryPrompts = _activeCategory is null ? state.Prompts : state.Prompts.Where(p => p.Category == _activeCategory).ToList();
+            RefreshTagChoices(categoryPrompts);
             var filtered = LibraryStore.FilterPrompts(state, PromptSearch.Text, _selectedTags, _activeCategory).ToList();
-            if (!_appendPrompts) _promptItems.Clear();
+            if (!_appendPrompts) { HidePromptHover(); _promptItems.Clear(); }
             var known = _promptItems.Select(p => p.Id).ToHashSet();
             foreach (var p in filtered.Take(_visiblePrompts)) if (known.Add(p.Id)) _promptItems.Add(p);
             PromptList.SelectedItem = _promptItems.FirstOrDefault(p => p.Id == promptId) ?? _promptItems.FirstOrDefault();
-            var total = state.Prompts.Count(p => _activeCategory is null || p.Category == _activeCategory);
-            PromptCount.Text = $"{filtered.Count} / {total} 条提示词";
+            PromptCount.Text = $"显示 {filtered.Count} / {categoryPrompts.Count} 条提示词";
             SearchAllPrompts.Visibility = filtered.Count == 0 && _activeCategory is not null ? Visibility.Visible : Visibility.Collapsed;
             PromptEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             PromptEmpty.Text = state.Prompts.Count == 0 ? "还没有提示词，点击右上角新建。" : "没有匹配的提示词，请调整搜索或标签。";
         }
         finally { _loading = false; _appendPrompts = false; RefreshCategoryDetail(); }
+    }
+
+    private void RefreshTagChoices(List<LibraryPrompt> categoryPrompts)
+    {
+        _tagChoices = categoryPrompts.SelectMany(p => p.Tags.Distinct()).GroupBy(tag => tag)
+            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.CurrentCulture)
+            .Select(group => new TagChoice(group.Key, group.Count())).ToList();
+        _selectedTags.IntersectWith(_tagChoices.Select(tag => tag.Name));
+        TagFilterLabel.Text = _selectedTags.Count == 0
+            ? $"细分标签 · {_tagChoices.Count}"
+            : $"细分标签 · {_tagChoices.Count}（已选 {_selectedTags.Count}）";
+        ClearTagSelection.IsEnabled = _selectedTags.Count > 0;
+        RefreshVisibleTagChoices();
+    }
+
+    private void RefreshVisibleTagChoices()
+    {
+        var search = TagSearch.Text.Trim();
+        var visible = _tagChoices.Where(t => t.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (TagFilters.ItemsSource is not IEnumerable<TagChoice> previous || !previous.SequenceEqual(visible))
+            TagFilters.ItemsSource = visible;
+        foreach (var tag in TagFilters.SelectedItems.Cast<TagChoice>().Where(t => !_selectedTags.Contains(t.Name)).ToArray())
+            TagFilters.SelectedItems.Remove(tag);
+        foreach (TagChoice tag in TagFilters.Items)
+            if (_selectedTags.Contains(tag.Name) && !TagFilters.SelectedItems.Contains(tag)) TagFilters.SelectedItems.Add(tag);
+
+        TagEmpty.Text = _tagChoices.Count == 0 ? "当前分类暂无细分标签" : "没有匹配的标签";
+        TagEmpty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        TagMatchCount.Text = search.Length == 0
+            ? $"{_tagChoices.Count} 个标签 · 匹配任一已选项"
+            : $"找到 {visible.Count} / {_tagChoices.Count} 个标签";
     }
 
     private void RefreshModelViews()
@@ -506,17 +543,30 @@ public partial class LibraryWindow : Window
 
     private void PromptSearch_Changed(object sender, TextChangedEventArgs e) { _visiblePrompts = 30; RefreshPromptViews(); }
     private void ModelSearch_Changed(object sender, TextChangedEventArgs e) => RefreshModelViews();
-    private void TagSearch_Changed(object sender, TextChangedEventArgs e) => RefreshPromptViews();
+    private void TagSearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_ready || _loading) return;
+        _loading = true;
+        try { RefreshVisibleTagChoices(); }
+        finally { _loading = false; }
+    }
     private void TagFilters_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready || _loading) return;
-        foreach (string t in e.RemovedItems) _selectedTags.Remove(t);
-        foreach (string t in e.AddedItems) _selectedTags.Add(t);
+        foreach (TagChoice tag in e.RemovedItems) _selectedTags.Remove(tag.Name);
+        foreach (TagChoice tag in e.AddedItems) _selectedTags.Add(tag.Name);
         _visiblePrompts = 30; RefreshPromptViews();
     }
     private void ClearTags_Click(object sender, RoutedEventArgs e) { _selectedTags.Clear(); _visiblePrompts = 30; RefreshPromptViews(); }
+    private void CompleteTagFilters_Click(object sender, RoutedEventArgs e) => CloseTagFilters();
+    private void CloseTagFilters()
+    {
+        TagFilterToggle.IsChecked = false;
+        TagFilterToggle.Focus();
+    }
     private void Prompts_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (e.VerticalChange != 0) HidePromptHover();
         if (!_ready || _loading || e.VerticalChange <= 0
             || e.ExtentHeight - e.VerticalOffset - e.ViewportHeight > Math.Max(1, e.ViewportHeight / 2)) return;
         if (PromptList.Items.Count < _visiblePrompts) return;
@@ -543,6 +593,7 @@ public partial class LibraryWindow : Window
 
     private async void CopyPrompt(LibraryPrompt item, FrameworkElement anchor)
     {
+        HidePromptHover();
         if (_copyingPromptId == item.Id) return;
         PromptList.SelectedItem = item;
         var version = ++_promptCopyVersion;
@@ -589,9 +640,15 @@ public partial class LibraryWindow : Window
 
     private void PromptDetail_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (PromptHeader is null || PromptActions is null) return;
-        // 标题区滚动查看，为正文保留两行及内边距。
-        PromptHeader.MaxHeight = Math.Max(0, ((Grid)PromptHeader.Parent).ActualHeight - PromptActions.DesiredSize.Height - (PromptCategoryArea?.ActualHeight ?? 0) - 76);
+        if (PromptHeader is null || PromptActions is null || PromptBodyHeading is null || PromptBodyFrame is null) return;
+        // 元数据使用有界视口，让正文高度不随提示词标题、摘要或标签数变化。
+        const double metadataViewport = 148;
+        const double minBodyViewport = 96;
+        var frame = PromptBodyFrame.BorderThickness;
+        var spacing = PromptHeader.Margin;
+        var reservedHeight = PromptActions.DesiredSize.Height + PromptBodyHeading.ActualHeight
+            + frame.Top + frame.Bottom + spacing.Top + spacing.Bottom + minBodyViewport;
+        PromptHeader.Height = Math.Clamp(((Grid)PromptHeader.Parent).ActualHeight - reservedHeight, 0, metadataViewport);
     }
 
     private void PromptList_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -85,23 +85,30 @@ public sealed partial class ScreenTranslateShellTests
             using (var output = System.IO.File.Create(System.IO.Path.Combine(AppContext.BaseDirectory, "ui-evidence", "prompt-category-dropdown.png")))
                 encoder.Save(output);
             categoryFilter.IsDropDownOpen = false;
-            Assert.Contains("截图对比", Control<ListBox>("TagFilters").Items.Cast<string>());
-            Assert.DoesNotContain("回归验证", Control<ListBox>("TagFilters").Items.Cast<string>());
-            Control<ListBox>("TagFilters").SelectedItems.Add("截图对比");
-            Assert.Equal("细分标签（1）", Control<TextBlock>("TagFilterLabel").Text);
+            var tags = Control<ListBox>("TagFilters");
+            var screenshotTag = Assert.IsType<LibraryWindow.TagChoice>(Assert.Single(tags.Items.Cast<object>()));
+            Assert.Equal(new LibraryWindow.TagChoice("截图对比", 1), screenshotTag);
+            tags.SelectedItems.Add(screenshotTag);
+            Assert.Equal("细分标签 · 1（已选 1）", Control<TextBlock>("TagFilterLabel").Text);
             var tagToggle = Control<ToggleButton>("TagFilterToggle");
             tagToggle.IsChecked = true;
             Render(window, "prompt-categories-tags-minimum", 880, 580);
-            AssertInside(Control<FrameworkElement>("PromptDetail"), Control<Button>("PromptCopyButton"));
-            Assert.True(Control<TextBox>("PromptPreview").ActualHeight >= 68);
-            Assert.True(Control<ScrollViewer>("PromptHeader").ActualHeight >= 30);
+            Assert.True(Control<Border>("TagPanel").IsVisible);
+            Assert.False(Control<FrameworkElement>("PromptDetail").IsVisible);
+            AssertInside(Control<Border>("TagPanel"), Control<Button>("CompleteTagFilters"));
+            Control<TextBox>("TagSearch").Text = "不存在的标签";
+            Assert.Empty(tags.Items);
+            Assert.Equal("细分标签 · 1（已选 1）", Control<TextBlock>("TagFilterLabel").Text);
+            Assert.Equal("没有匹配的标签", Control<TextBlock>("TagEmpty").Text);
+            Control<TextBox>("TagSearch").Clear();
+            Assert.Equal(screenshotTag, Assert.Single(tags.SelectedItems.Cast<object>()));
             tagToggle.IsChecked = false;
             Control<TextBox>("PromptSearch").Text = "代码";
             Assert.Empty(Control<ListBox>("PromptList").Items);
             Assert.Equal(Visibility.Visible, Control<Button>("SearchAllPrompts").Visibility);
             Control<Button>("SearchAllPrompts").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Null(((LibraryWindow.CategoryChoice)categoryFilter.SelectedItem).Value);
-            Assert.Equal("细分标签", Control<TextBlock>("TagFilterLabel").Text);
+            Assert.Equal("细分标签 · 2", Control<TextBlock>("TagFilterLabel").Text);
             Assert.Single(Control<ListBox>("PromptList").Items);
             Control<TextBox>("PromptSearch").Clear();
             var list = Control<ListBox>("PromptList");
@@ -146,6 +153,7 @@ public sealed partial class ScreenTranslateShellTests
             Assert.Equal(Visibility.Visible, suggestionButton.Visibility);
             window.UpdateLayout();
             AssertInside(Control<FrameworkElement>("PromptDetail"), suggestionButton);
+            AssertInside(Control<ScrollViewer>("PromptHeader"), suggestionButton);
             Assert.True(Control<TextBox>("PromptPreview").ActualHeight >= 68, "最小窗口正文必须保留两行及内边距。");
             suggestionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(Visibility.Visible, Control<FrameworkElement>("SuggestedCategoryLayer").Visibility);
@@ -174,6 +182,150 @@ public sealed partial class ScreenTranslateShellTests
             try { Render(window, "prompt-categories-dark", 880, 580); }
             finally { ApplyTheme(System.Windows.Application.Current, "Light"); }
             Assert.Equal(0, copies);
+        }
+        finally { window.CloseForTests(); }
+        VerifyPromptTagLayoutAndHover(directory);
+    }
+
+    private static void VerifyPromptTagLayoutAndHover(string directory)
+    {
+        var store = new LibraryStore(System.IO.Path.Combine(directory, "tag-layout", "library.json"));
+        var body = string.Join("\n", Enumerable.Range(1, 80).Select(i => $"第 {i} 行：按指定步骤检查界面，在不同窗口宽度下记录实际结果。"));
+        var tagNames = Enumerable.Range(1, 20).Select(i => $"界面验证 {i:00}").ToArray();
+        store.SavePrompt(new() { Title = "验证搜索与标签", Content = "另一条提示词", Tags = [tagNames[10], .. tagNames.Skip(11)] });
+        var expected = store.SavePrompt(new()
+        {
+            Title = "检查提示词列表布局",
+            Description = "摘要仅用于列表快速扫读",
+            Content = body,
+            Tags = [.. tagNames.Take(11)]
+        });
+        var window = new LibraryWindow(store, copy: _ => throw new InvalidOperationException("悬停不能复制"))
+        { Left = -10000, Top = -10000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+        T Control<T>(string name) => (T)window.FindName(name);
+        void HoverEvent(UIElement target, RoutedEvent routedEvent) => target.RaiseEvent(
+            new System.Windows.Input.MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = routedEvent });
+        try
+        {
+            window.Show();
+            var tags = Control<ListBox>("TagFilters");
+            var list = Control<ListBox>("PromptList");
+            var detail = Control<FrameworkElement>("PromptDetail");
+            var tagPanel = Control<Border>("TagPanel");
+            var tagToggle = Control<ToggleButton>("TagFilterToggle");
+            var workspace = Control<Border>("PromptWorkspace");
+            var bodyFrame = Control<Border>("PromptBodyFrame");
+            var preview = Control<TextBox>("PromptPreview");
+            Assert.Equal(880, window.ActualWidth);
+            Assert.Equal(760, window.ActualHeight);
+            Render(window, "prompt-detail-framed-default", 880, 760);
+            var defaultWindowWidth = window.ActualWidth;
+            var defaultWindowHeight = window.ActualHeight;
+            var defaultWorkspaceHeight = workspace.ActualHeight;
+            var defaultBodyHeight = preview.ActualHeight;
+            Assert.True(defaultBodyHeight >= 200);
+            tagToggle.IsChecked = true;
+            window.UpdateLayout();
+            Assert.Equal(defaultWindowWidth, window.ActualWidth);
+            Assert.Equal(defaultWindowHeight, window.ActualHeight);
+            Assert.Equal(defaultWorkspaceHeight, workspace.ActualHeight);
+            Render(window, "prompt-tags-drawer-default", 880, 760);
+            tagToggle.IsChecked = false;
+            window.UpdateLayout();
+            Assert.Equal(defaultWindowWidth, window.ActualWidth);
+            Assert.Equal(defaultWindowHeight, window.ActualHeight);
+            Assert.Equal(defaultWorkspaceHeight, workspace.ActualHeight);
+            Assert.Equal(defaultBodyHeight, preview.ActualHeight);
+
+            Render(window, "prompt-detail-framed-minimum", 880, 580);
+            var listOrigin = list.TranslatePoint(new System.Windows.Point(), workspace);
+            var listSize = list.RenderSize;
+            Assert.True(detail.IsVisible);
+            Assert.Equal(new Thickness(2), bodyFrame.BorderThickness);
+            Assert.True(preview.ActualHeight >= 94);
+            var bodyHeight = preview.ActualHeight;
+            tagToggle.IsChecked = true;
+            Render(window, "prompt-tags-drawer-minimum", 880, 580);
+            Assert.True(tagPanel.IsVisible);
+            Assert.False(detail.IsVisible);
+            Assert.False(Control<Canvas>("PromptHoverHost").IsVisible);
+            Assert.Equal(listOrigin, list.TranslatePoint(new System.Windows.Point(), workspace));
+            Assert.Equal(listSize, list.RenderSize);
+            Assert.True(tagPanel.TranslatePoint(new System.Windows.Point(), workspace).X >= listOrigin.X + list.ActualWidth);
+            var tagScroll = Visuals<ScrollViewer>(tags).Single();
+            Assert.Equal("细分标签 · 20", Control<TextBlock>("TagFilterLabel").Text);
+            Assert.Equal(new LibraryWindow.TagChoice(tagNames[10], 2), tags.Items[0]);
+            Assert.Contains(Visuals<TextBlock>(tags), text => text.Text == "2" && text.IsVisible);
+            Assert.True(tagScroll.ViewportHeight >= 160);
+            Assert.True(tagScroll.ScrollableHeight > 0);
+            var lastTag = (ListBoxItem)tags.ItemContainerGenerator.ContainerFromIndex(tags.Items.Count - 1);
+            tagScroll.ScrollToEnd();
+            PumpUntil(() => tagScroll.VerticalOffset == tagScroll.ScrollableHeight);
+            AssertInside(tags, lastTag);
+            AssertInside(workspace, tagPanel);
+
+            tags.SelectedItems.Add(tags.Items.Cast<LibraryWindow.TagChoice>().Single(t => t.Name == tagNames[19]));
+            Assert.Equal("显示 1 / 2 条提示词", Control<TextBlock>("PromptCount").Text);
+            var result = Assert.Single(list.Items.Cast<LibraryPrompt>());
+            Control<TextBox>("TagSearch").Text = tagNames[10];
+            Assert.Same(result, Assert.Single(list.Items.Cast<LibraryPrompt>()));
+            Assert.Equal("细分标签 · 20（已选 1）", Control<TextBlock>("TagFilterLabel").Text);
+            Assert.Equal("找到 1 / 20 个标签", Control<TextBlock>("TagMatchCount").Text);
+            Control<Button>("CompleteTagFilters").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.False(tagPanel.IsVisible);
+            Assert.True(detail.IsVisible);
+            Assert.False(Control<FrameworkElement>("TagFilterTools").IsVisible);
+            Assert.Same(result, list.SelectedItem);
+            Assert.Equal(result.Content, preview.Text);
+            Assert.Equal(bodyHeight, preview.ActualHeight);
+            Assert.Equal(listOrigin, list.TranslatePoint(new System.Windows.Point(), workspace));
+            Assert.Equal(listSize, list.RenderSize);
+            tagToggle.IsChecked = true;
+            Control<Button>("ClearTagSelection").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("显示 2 / 2 条提示词", Control<TextBlock>("PromptCount").Text);
+            Assert.Single(tags.Items.Cast<LibraryWindow.TagChoice>());
+            Assert.Empty(tags.SelectedItems);
+            Control<TextBox>("TagSearch").Clear();
+            window.RaiseEvent(new System.Windows.Input.KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!,
+                Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Assert.False(tagToggle.IsChecked == true);
+            Assert.True(window.IsVisible);
+
+            list.SelectedIndex = 1;
+            var selected = list.SelectedItem;
+            window.UpdateLayout();
+            var prompt = list.Items.Cast<LibraryPrompt>().Single(p => p.Id == expected.Id);
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(prompt);
+            var card = Control<Border>("PromptHoverCard");
+            var scroll = Control<ScrollViewer>("PromptHoverScroll");
+            typeof(LibraryWindow).GetMethod("ShowPromptHover", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [row]);
+            Render(window, "prompt-hover-full-text-minimum", 880, 580);
+            AssertInside(Control<FrameworkElement>("PromptHoverHost"), card);
+            Assert.InRange(card.ActualWidth, 300, 440);
+            Assert.InRange(card.ActualHeight, 200, 300);
+            Assert.Equal(body, Control<TextBlock>("PromptHoverText").Text);
+            Assert.Same(selected, list.SelectedItem);
+            Assert.True(scroll.ScrollableHeight > 0);
+            tagToggle.IsChecked = true;
+            window.UpdateLayout();
+            Assert.False(card.IsVisible);
+            Assert.Null(card.DataContext);
+            tagToggle.IsChecked = false;
+            window.UpdateLayout();
+            typeof(LibraryWindow).GetMethod("ShowPromptHover", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [row]);
+            window.UpdateLayout();
+            Assert.True(card.IsVisible);
+            HoverEvent(row, UIElement.MouseLeaveEvent);
+            HoverEvent(card, UIElement.MouseEnterEvent);
+            scroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+            PumpUntil(() => scroll.VerticalOffset > 0);
+            scroll.ScrollToEnd();
+            PumpUntil(() => scroll.VerticalOffset == scroll.ScrollableHeight);
+            Assert.True(card.IsVisible);
+            HoverEvent(card, UIElement.MouseLeaveEvent);
+            PumpUntil(() => !card.IsVisible);
+            Assert.Null(card.DataContext);
         }
         finally { window.CloseForTests(); }
     }
