@@ -21,15 +21,12 @@
                 CornerRadius="14"
                 Background="{DynamicResource AppCardBg}"
                 BorderBrush="{DynamicResource AppBorder}"
-                BorderThickness="1"
+                BorderThickness="2"
                 RenderTransformOrigin="0.5,0.5"
                 MouseLeftButtonDown="Card_MouseLeftButtonDown">
             <Border.RenderTransform>
                 <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
             </Border.RenderTransform>
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.3" Color="#000000"/>
-            </Border.Effect>
 
             <Grid Margin="26,22,26,26">
                 <Grid.RowDefinitions>
@@ -82,7 +79,7 @@
                                         CornerRadius="15"
                                         Background="{DynamicResource AppSurfaceBg}"
                                         BorderBrush="{DynamicResource AppBorder}"
-                                        BorderThickness="1">
+                                        BorderThickness="2">
                                     <StackPanel Orientation="Horizontal">
                                         <ContentPresenter VerticalAlignment="Center" Margin="12,0"/>
                                         <Border x:Name="LinkPart"
@@ -166,7 +163,7 @@
                         <Path HorizontalAlignment="Right"
                               VerticalAlignment="Center"
                               Stroke="#FFFFFF"
-                              StrokeThickness="1.9"
+                              StrokeThickness="2"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round"
                               StrokeLineJoin="Round"

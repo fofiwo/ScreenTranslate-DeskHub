@@ -15,6 +15,8 @@ public sealed partial class ScreenTranslateShellTests
     {
         var openedLibrary = 0;
         var shell = new ShellWindow(() => new LibraryState(), () => openedLibrary++);
+        shell.Width = shell.MinWidth;
+        shell.Height = shell.MinHeight;
         try
         {
             var translation = Assert.IsType<RadioButton>(shell.FindName("TranslationNav"));

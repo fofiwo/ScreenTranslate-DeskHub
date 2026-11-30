@@ -62,7 +62,7 @@ public partial class ScreenCaptureWindow
             var button = new ToggleButton { Style = (Style)Resources["SnipOption"], IsChecked = color == _snipColor,
                 ToolTip = "标注颜色 " + SnipDocument.Hex(color),
                 Content = new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(color),
-                    Stroke = new SolidColorBrush(Color.FromArgb(35, 0, 0, 0)), StrokeThickness = 1 } };
+                    Stroke = System.Windows.Media.Brushes.Black, StrokeThickness = 2 } };
             System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
             button.Click += (_, _) => ApplySnipColor(color);
             options.Children.Add(button); _snipColors[color] = button;
@@ -85,7 +85,7 @@ public partial class ScreenCaptureWindow
         statusRow.Children.Add(_snipStatus); content.Children.Add(statusRow);
         _snipToolbar = SnipFloatingSurface(content); _snipCanvas!.Children.Add(_snipToolbar);
         _snipSize = new TextBlock { Foreground = System.Windows.Media.Brushes.White, FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"), FontSize = 11 };
-        _snipSizeBadge = new Border { Background = new SolidColorBrush(Color.FromArgb(235, 25, 37, 53)), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 4, 8, 4), Child = _snipSize, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        _snipSizeBadge = new Border { Background = (System.Windows.Media.Brush)FindResource("ProductNavy"), BorderBrush = (System.Windows.Media.Brush)FindResource("ProductInk"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 4, 8, 4), Child = _snipSize, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         _snipCanvas.Children.Add(_snipSizeBadge);
         var welcome = new StackPanel { Orientation = Orientation.Horizontal };
         var message = new StackPanel { Margin = new Thickness(10, 2, 26, 2), VerticalAlignment = VerticalAlignment.Center };
@@ -98,11 +98,12 @@ public partial class ScreenCaptureWindow
         var colorRow = new StackPanel { Orientation = Orientation.Horizontal };
         _snipColorPreview = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Top,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(120, 128, 128, 128)), BorderThickness = new Thickness(1) };
+            BorderBrush = (System.Windows.Media.Brush)FindResource("ProductInk"), BorderThickness = new Thickness(2) };
         _snipColorLabel = new TextBlock { FontSize = 16, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
             FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas") };
         colorRow.Children.Add(_snipColorPreview); colorRow.Children.Add(_snipColorLabel);
-        _snipColorHud = new Border { Child = colorRow, Opacity = 0.86, ClipToBounds = true,
+        _snipColorHud = new Border { Child = colorRow, BorderBrush = (System.Windows.Media.Brush)FindResource("ProductInk"), BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(5), ClipToBounds = true,
             IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         _snipCanvas.Children.Add(_snipColorHud);
     }
@@ -119,8 +120,8 @@ public partial class ScreenCaptureWindow
 
     private static Border SnipDivider(double height = 22) => new() { Width = 1, Height = height, Background = new SolidColorBrush(Color.FromRgb(228, 233, 240)), Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
 
-    private static Border SnipFloatingSurface(UIElement content) => new() { Background = System.Windows.Media.Brushes.White,
-        BorderBrush = new SolidColorBrush(Color.FromRgb(220, 226, 234)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+    private Border SnipFloatingSurface(UIElement content) => new() { Background = (System.Windows.Media.Brush)FindResource("ProductPaper"),
+        BorderBrush = (System.Windows.Media.Brush)FindResource("ProductInk"), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(12),
         Padding = new Thickness(6), Child = content, SnapsToDevicePixels = true };
 
     private void ApplySnipColor(Color color)

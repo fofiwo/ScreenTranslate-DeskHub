@@ -3,11 +3,12 @@
     <Style x:Key="SnipButtonBase" TargetType="{x:Type ButtonBase}">
         <Setter Property="Width" Value="40"/>
         <Setter Property="Height" Value="40"/>
-        <Setter Property="Foreground" Value="#344054"/>
+        <Setter Property="Foreground" Value="{DynamicResource ProductNavy}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderThickness" Value="2"/>
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource ProductFocus}"/>
         <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
@@ -20,9 +21,9 @@
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#EDF3FA"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#DDEBFA"/></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#3384DF"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ProductBlush}"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ProductRose}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ProductInk}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -33,27 +34,28 @@
     <Style x:Key="SnipTool" TargetType="ToggleButton" BasedOn="{StaticResource SnipButtonBase}">
         <Style.Triggers>
             <Trigger Property="IsChecked" Value="True">
-                <Setter Property="Background" Value="#E8F1FF"/>
-                <Setter Property="BorderBrush" Value="#B4D0F6"/>
-                <Setter Property="Foreground" Value="#1165C4"/>
+                <Setter Property="Background" Value="{DynamicResource ProductLilac}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ProductInk}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ProductNavy}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="SnipCopy" TargetType="Button" BasedOn="{StaticResource SnipButtonBase}">
         <Setter Property="Width" Value="78"/>
-        <Setter Property="Background" Value="#0969DA"/>
-        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Background" Value="{DynamicResource ProductYellow}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ProductNavy}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ProductInk}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Surface" CornerRadius="7" Background="{TemplateBinding Background}" BorderThickness="1"
+                    <Border x:Name="Surface" CornerRadius="7" Background="{TemplateBinding Background}" BorderThickness="2"
                             BorderBrush="{TemplateBinding BorderBrush}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#075BBC"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#064E9E"/></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="White"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ProductSky}"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ProductRose}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ProductSky}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -66,7 +68,7 @@
     </Style>
     <Style x:Key="SnipHint" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="#667085"/>
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 </ResourceDictionary>

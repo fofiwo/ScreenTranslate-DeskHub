@@ -19,8 +19,8 @@
                 <TextBlock Text="接口接受 PNG 的 Base64 和语言，返回文字与坐标；需遵循随附的 OCR 接口说明。" TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" FontSize="12" Margin="0,0,0,16"/>
             </StackPanel>
             <StackPanel x:Name="BaiduFields" Visibility="Collapsed">
-                <TextBlock Text="百度 API Key"/><PasswordBox AutomationProperties.Name="百度 API Key" x:Name="ApiKeyBox" Margin="0,8,0,14" Height="40" Padding="8" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}"/>
-                <TextBlock Text="百度 Secret Key"/><PasswordBox AutomationProperties.Name="百度 Secret Key" x:Name="SecretBox" Margin="0,8,0,10" Height="40" Padding="8" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}"/>
+                <TextBlock Text="百度 API Key"/><PasswordBox Style="{StaticResource ProductPasswordBox}" AutomationProperties.Name="百度 API Key" x:Name="ApiKeyBox" Margin="0,8,0,14" Height="40" Padding="8" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}"/>
+                <TextBlock Text="百度 Secret Key"/><PasswordBox Style="{StaticResource ProductPasswordBox}" AutomationProperties.Name="百度 Secret Key" x:Name="SecretBox" Margin="0,8,0,10" Height="40" Padding="8" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}"/>
                 <TextBlock x:Name="CredentialState" FontSize="12" TextWrapping="Wrap"/>
                 <TextBlock Text="框选图像会发送至百度，持续翻译会消耗 OCR 配额。凭据由当前 Windows 用户加密保存，留空保留现有凭据。" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AppTextSecondary}" Margin="0,8,0,14"/>
                 <Button Style="{StaticResource ProductSecondaryButton}" Content="清除百度凭据" Click="ClearCredentials_Click" HorizontalAlignment="Left" Margin="0,0,0,16"/>

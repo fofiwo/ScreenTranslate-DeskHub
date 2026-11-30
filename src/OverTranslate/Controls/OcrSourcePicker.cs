@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using OverTranslate.Models;
 using OverTranslate.Services.Ocr;
@@ -118,15 +117,14 @@ internal sealed class OcrSourcePicker : IDisposable
         card.DownloadRequested += (_, _) => _pending = language;
         card.Finished += (_, _) => _popup.IsOpen = false;
 
-        // The surface and the room its shadow is drawn in.
+        // Keep the card aligned with its controlling picker.
         var surface = new Border
         {
             Margin = new Thickness(12, 4, 12, 16),
             Padding = new Thickness(14),
             CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             Child = card,
-            Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.35, Color = Colors.Black },
         };
         surface.SetResourceReference(Border.BackgroundProperty, "AppSurfaceBg");
         surface.SetResourceReference(Border.BorderBrushProperty, "AppBorder");

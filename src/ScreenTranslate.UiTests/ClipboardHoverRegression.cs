@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OverTranslate.Models;
 using OverTranslate.Services;
@@ -15,6 +17,74 @@ namespace OverTranslate.Tests;
 
 public sealed partial class ScreenTranslateShellTests
 {
+    private static void VerifyClipboardImageHoverPlacement()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipboard-image-hover-" + Guid.NewGuid().ToString("N"));
+        var store = new ClipboardHistoryStore(folder);
+        var bitmap = BitmapSource.Create(640, 320, 96, 96, PixelFormats.Bgr32, null, new byte[640 * 320 * 4], 640 * 4);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        store.Add(new(), png.ToArray());
+
+        var window = new ClipboardHistoryWindow(store, settings: new AppSettings(), saveSettings: () => true,
+            syncActivities: new OverTranslate.Services.Lan.SyncActivityStore(Path.Combine(folder, "activity.json")));
+        InputMethod.SetIsInputMethodEnabled((TextBox)window.FindName("SearchBox"), false);
+        Assert.True(HoverGetCursorPos(out var cursor));
+        var area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
+        try
+        {
+            Assert.True(HoverSetCursorPos(area.Left + 5, area.Top + 5));
+            window.SetWindowPinned(true);
+            window.ShowPanel();
+            NativePasteShowWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle, 5);
+            ScreenGeometry.MoveToPhysical(window, area.Left + area.Width / 3, area.Top + 20);
+            var list = (ListBox)window.FindName("HistoryList");
+            PumpUntil(() => !window.IsRefreshing && list.Items.Count == 1);
+            window.UpdateLayout();
+            var card = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+            var thumbnail = Assert.Single(Visuals<Image>(card));
+            PumpUntil(() => thumbnail.Source is not null && thumbnail.ActualWidth > 0);
+            var point = thumbnail.PointToScreen(new Point(thumbnail.ActualWidth / 2, thumbnail.ActualHeight / 2));
+            Assert.True(HoverSetCursorPos((int)point.X, (int)point.Y));
+            var tip = Assert.IsType<ToolTip>(thumbnail.ToolTip);
+            var preview = Assert.IsType<Image>(tip.Content);
+            try { PumpUntil(() => tip.IsOpen && preview.Source is not null && preview.ActualHeight > 0); }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"Hover={thumbnail.IsMouseOver}, open={tip.IsOpen}, source={preview.Source is not null}, height={preview.ActualHeight}, viewport={area}, card={card.PointToScreen(new Point(0, card.ActualHeight))}, bounds={ScreenGeometry.PhysicalBounds(window)}, max={preview.MaxWidth}x{preview.MaxHeight}, target={tip.PlacementTarget?.GetType().Name}", ex);
+            }
+
+            var previewBottomRight = preview.PointToScreen(new Point(preview.ActualWidth, preview.ActualHeight));
+            var cardBottom = card.PointToScreen(new Point(0, card.ActualHeight)).Y;
+            var bounds = ScreenGeometry.PhysicalBounds(window);
+            Assert.True(tip.PointToScreen(new Point(tip.ActualWidth, 0)).X < bounds.Left);
+            Assert.InRange(previewBottomRight.Y - cardBottom, -1, 1);
+            Assert.InRange(preview.ActualWidth / preview.ActualHeight, 1.98, 2.02);
+            Assert.True(tip.PointToScreen(new Point()).X >= area.Left);
+
+            Assert.True(HoverSetCursorPos(area.Left + 5, area.Top + 5));
+            PumpUntil(() => !tip.IsOpen && preview.Source is null);
+
+            ScreenGeometry.MoveToPhysical(window, area.Left, area.Top + 20);
+            bool? openingHandled = null;
+            thumbnail.AddHandler(ToolTipService.ToolTipOpeningEvent,
+                new ToolTipEventHandler((_, args) => openingHandled = args.Handled), handledEventsToo: true);
+            point = thumbnail.PointToScreen(new Point(thumbnail.ActualWidth / 2, thumbnail.ActualHeight / 2));
+            Assert.True(HoverSetCursorPos((int)point.X, (int)point.Y));
+            PumpUntil(() => openingHandled.HasValue);
+            Assert.True(openingHandled);
+            Assert.False(tip.IsOpen);
+        }
+        finally
+        {
+            window.Close();
+            HoverSetCursorPos(cursor.X, cursor.Y);
+            Directory.Delete(folder, true);
+        }
+    }
+
     private static void VerifyClipboardPointerActivation()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipboard-hover-" + Guid.NewGuid().ToString("N"));

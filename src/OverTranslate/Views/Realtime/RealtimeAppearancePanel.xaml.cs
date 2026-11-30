@@ -204,7 +204,6 @@ internal partial class RealtimeAppearancePanel : Window
             _bar.Right - chromeWidth, _screen.Left, Math.Max(_screen.Left, _screen.Right - chromeWidth));
 
         // Cast away from the bar.
-        Shadow.Direction = _opensUp ? 90 : 270;
 
         ScreenGeometry.MoveToPhysical(this, chromeLeft - Physical(margin.Left), chromeTop - Physical(margin.Top));
         _placed = true;

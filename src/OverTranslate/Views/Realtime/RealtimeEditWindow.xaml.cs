@@ -4,7 +4,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using NLog;
 using OverTranslate.Services;
 using OverTranslate.Services.Realtime;
@@ -118,8 +117,8 @@ public partial class RealtimeEditWindow : Window
     // The copy's hint as a fraction of the copy's height — see PlaceCopyHint.
     private const double CopyHintHeightRatio = 0.2;
 
-    private static readonly SolidColorBrush FrameStroke = Freeze(Color.FromArgb(0xE6, 0x1E, 0x90, 0xD5));
-    private static readonly SolidColorBrush FrameFill = Freeze(Color.FromArgb(0x1C, 0x99, 0xC8, 0xF0));
+    private static readonly SolidColorBrush FrameStroke = Freeze(Color.FromRgb(0x12, 0x12, 0x18));
+    private static readonly SolidColorBrush FrameFill = System.Windows.Media.Brushes.Transparent;
     private static readonly SolidColorBrush HandleFill = Freeze(Color.FromRgb(0xFF, 0xFF, 0xFF));
     private static readonly SolidColorBrush RemoveForeground = Freeze(Color.FromRgb(0xFF, 0xFF, 0xFF));
 
@@ -130,22 +129,13 @@ public partial class RealtimeEditWindow : Window
     // for a second block. A colour of its own is found at a glance and says which is which. Amber
     // because it is far from the blue and holds up over both a bright and a dark scene. The block's
     // own buttons — remove, and restore on the trays — stay blue: they act on the block.
-    private static readonly SolidColorBrush CopyStroke = Freeze(Color.FromArgb(0xF2, 0xF0, 0xA0, 0x28));
-    private static readonly SolidColorBrush CopyFill = Freeze(Color.FromArgb(0x24, 0xF0, 0xA0, 0x28));
-    // 「譯文顯示位置」 in the middle of the copy: white text with a dark rim round every glyph, which
-    // keeps it legible over a bright scene and a dark one alike.
-    private static readonly SolidColorBrush CopyHintLetters = Freeze(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
-    private static readonly SolidColorBrush CopyHintRim = Freeze(Color.FromArgb(0xA6, 0x00, 0x00, 0x00));
-    // A thin dark rim either side of the dashes, so the amber line still has an edge over a pale
-    // scene. Two hairlines rather than a shadow, for the reason the outline has none.
-    private static readonly SolidColorBrush CopyRimOuter = Freeze(Color.FromArgb(0x8C, 0x00, 0x00, 0x00));
-    private static readonly SolidColorBrush CopyRimInner = Freeze(Color.FromArgb(0x59, 0x00, 0x00, 0x00));
-    private static readonly SolidColorBrush CopyLabelFill = Freeze(Color.FromArgb(0xE6, 0xF0, 0xA0, 0x28));
-    private static readonly SolidColorBrush CopyLabelForeground = Freeze(Color.FromRgb(0x2A, 0x1A, 0x00));
-    // The copy's ✕: the label's amber, its glyph about 90%, drawn as two strokes heavier than the
-    // label's text. A darker step of the amber was tried and read as too dark.
+    private static readonly SolidColorBrush CopyStroke = Freeze(Color.FromRgb(0xB6, 0x77, 0x18));
+    private static readonly SolidColorBrush CopyLabelFill = Freeze(Color.FromRgb(0xFF, 0xE5, 0x8C));
+    private static readonly SolidColorBrush CopyLabelForeground = FrameStroke;
+    private static readonly SolidColorBrush CopyHintLetters = HandleFill;
+    private static readonly SolidColorBrush CopyHintRim = FrameStroke;
     private static readonly SolidColorBrush CopyCloseFill = CopyLabelFill;
-    private static readonly SolidColorBrush CopyCloseForeground = Freeze(Color.FromArgb(0xE6, 0x2A, 0x1A, 0x00));
+    private static readonly SolidColorBrush CopyCloseForeground = FrameStroke;
 
     // 對照顯示's glyph, the same path as RealtimeControlWindow's RealtimeCompareGlyph resource: the
     // button that brings one block's copy back wears the bar button's face for that reason. Kept
@@ -157,14 +147,10 @@ public partial class RealtimeEditWindow : Window
         "M2.316,12.139 C2.876,13.907 4.472,15.287 7.275,16.106 M6.197,12.139 C5.636,13.907 4.041,15.287 1.237,16.106 " +
         "M9.863,11.794 L16.762,11.794 M9.863,14.812 L14.175,14.812"));
 
-    // The mode control floats over whatever is playing underneath, so its own surface has to carry
-    // the contrast: a near-opaque dark track, and a hairline along the top edge in place of the
-    // light a real material would catch. Anything lighter stops being legible over a bright scene.
-    private static readonly SolidColorBrush ModeTrack = Freeze(Color.FromArgb(0xD8, 0x1C, 0x1C, 0x1E));
-    // The restore tray: the block's blue at the trays' opacity.
-    private static readonly SolidColorBrush RestoreFill = Freeze(Color.FromArgb(0xD8, 0x1E, 0x90, 0xD5));
-    private static readonly SolidColorBrush ModeTrackEdge = Freeze(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
-    private static readonly SolidColorBrush ModeIdleForeground = Freeze(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush ModeTrack = Freeze(Color.FromRgb(0x18, 0x23, 0x42));
+    private static readonly SolidColorBrush RestoreFill = Freeze(Color.FromRgb(0xA9, 0xDD, 0xFF));
+    private static readonly SolidColorBrush ModeTrackEdge = FrameStroke;
+    private static readonly SolidColorBrush ModeIdleForeground = HandleFill;
 
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
 
@@ -201,7 +187,7 @@ public partial class RealtimeEditWindow : Window
     private double _copyHintUnitWidth;
 
     private Point _drawOrigin;
-    private Shape? _drawPreview;
+    private Grid? _drawPreview;
 
     /// <summary>
     /// Whether the layer is taking the mouse. See <see cref="SetCrosshairEnabled"/>.
@@ -411,15 +397,22 @@ public partial class RealtimeEditWindow : Window
         BlockCanvas.CaptureMouse();
 
         // Feedback on press, not on release: the box is visibly being drawn from the first pixel.
-        _drawPreview = new Shape
+        _drawPreview = new Grid { IsHitTestVisible = false };
+        _drawPreview.Children.Add(new Shape
+        {
+            Stroke = HandleFill,
+            StrokeThickness = 6 * _uiScale,
+            RadiusX = 3 * _uiScale,
+            RadiusY = 3 * _uiScale,
+        });
+        _drawPreview.Children.Add(new Shape
         {
             Stroke = FrameStroke,
             StrokeThickness = 2 * _uiScale,
             StrokeDashArray = [4, 3],
-            Fill = FrameFill,
             RadiusX = 3 * _uiScale,
             RadiusY = 3 * _uiScale,
-        };
+        });
         Canvas.SetLeft(_drawPreview, _drawOrigin.X);
         Canvas.SetTop(_drawPreview, _drawOrigin.Y);
         BlockCanvas.Children.Add(_drawPreview);
@@ -1337,18 +1330,20 @@ public partial class RealtimeEditWindow : Window
 
         private static ControlTemplate BuildFrameTemplate(double uiScale)
         {
+            var layers = new FrameworkElementFactory(typeof(Grid));
+            var backing = new FrameworkElementFactory(typeof(Border));
+            backing.SetValue(Border.BorderBrushProperty, HandleFill);
+            backing.SetValue(Border.BorderThicknessProperty, new Thickness(4 * uiScale));
+            backing.SetValue(Border.CornerRadiusProperty, new CornerRadius(3 * uiScale));
+            layers.AppendChild(backing);
+
             var frame = new FrameworkElementFactory(typeof(Border));
             frame.SetValue(Border.BorderBrushProperty, FrameStroke);
             frame.SetValue(Border.BorderThicknessProperty, new Thickness(2 * uiScale));
             frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(3 * uiScale));
             frame.SetValue(Border.BackgroundProperty, FrameFill);
-            // The frame floats over unpredictable content — a shadow is what keeps the edge legible
-            // over a bright scene as well as a dark one.
-            frame.SetValue(UIElement.EffectProperty, new DropShadowEffect
-            {
-                BlurRadius = 10 * uiScale, ShadowDepth = 0, Opacity = 0.45, Color = Colors.Black
-            });
-            return new ControlTemplate(typeof(Thumb)) { VisualTree = frame };
+            layers.AppendChild(frame);
+            return new ControlTemplate(typeof(Thumb)) { VisualTree = layers };
         }
 
         /// <summary>
@@ -1358,39 +1353,23 @@ public partial class RealtimeEditWindow : Window
         /// </summary>
         private static ControlTemplate BuildCopyTemplate(double uiScale)
         {
+            var backing = new FrameworkElementFactory(typeof(Shape));
+            backing.SetValue(System.Windows.Shapes.Shape.StrokeProperty, CopyLabelFill);
+            backing.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 6 * uiScale);
+            backing.SetValue(Shape.RadiusXProperty, 3 * uiScale);
+            backing.SetValue(Shape.RadiusYProperty, 3 * uiScale);
+
             var outline = new FrameworkElementFactory(typeof(Shape));
-            outline.SetValue(System.Windows.Shapes.Shape.StrokeProperty, CopyStroke);
+            outline.SetValue(System.Windows.Shapes.Shape.StrokeProperty, FrameStroke);
             outline.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 2 * uiScale);
             outline.SetValue(System.Windows.Shapes.Shape.StrokeDashArrayProperty, new DoubleCollection([4, 3]));
-            outline.SetValue(System.Windows.Shapes.Shape.FillProperty, CopyFill);
+            outline.SetValue(System.Windows.Shapes.Shape.FillProperty, FrameFill);
             outline.SetValue(Shape.RadiusXProperty, 3 * uiScale);
             outline.SetValue(Shape.RadiusYProperty, 3 * uiScale);
 
-            // The rim: a hairline just outside the dashes and a fainter one just inside. A shape's
-            // stroke is drawn inside its bounds, so the outer one sits on a box a pixel larger and
-            // the inner one on a box inset by the width of the dashes.
-            var outer = new FrameworkElementFactory(typeof(Shape));
-            outer.SetValue(System.Windows.Shapes.Shape.StrokeProperty, CopyRimOuter);
-            outer.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 1 * uiScale);
-            outer.SetValue(FrameworkElement.MarginProperty, new Thickness(-1 * uiScale));
-            outer.SetValue(Shape.RadiusXProperty, 4 * uiScale);
-            outer.SetValue(Shape.RadiusYProperty, 4 * uiScale);
-
-            var inner = new FrameworkElementFactory(typeof(Shape));
-            inner.SetValue(System.Windows.Shapes.Shape.StrokeProperty, CopyRimInner);
-            inner.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 1 * uiScale);
-            inner.SetValue(FrameworkElement.MarginProperty, new Thickness(2 * uiScale));
-            inner.SetValue(Shape.RadiusXProperty, 1 * uiScale);
-            inner.SetValue(Shape.RadiusYProperty, 1 * uiScale);
-
             var layers = new FrameworkElementFactory(typeof(Grid));
-            layers.AppendChild(outer);
+            layers.AppendChild(backing);
             layers.AppendChild(outline);
-            layers.AppendChild(inner);
-
-            // No drop shadow, unlike the block's frame. A blur over a box the size of the block is
-            // re-run on every frame the copy moves, and the copy is the thing being dragged; the
-            // amber, its rim and the label keep it legible without one.
             return new ControlTemplate(typeof(Thumb)) { VisualTree = layers };
         }
 
@@ -1442,6 +1421,8 @@ public partial class RealtimeEditWindow : Window
 
             var chip = new FrameworkElementFactory(typeof(Border));
             chip.SetValue(Border.BackgroundProperty, CopyCloseFill);
+            chip.SetValue(Border.BorderBrushProperty, FrameStroke);
+            chip.SetValue(Border.BorderThicknessProperty, new Thickness(2 * uiScale));
             chip.SetValue(Border.CornerRadiusProperty, new CornerRadius(removeSize / 2));
             chip.AppendChild(glyph);
 
@@ -1462,9 +1443,9 @@ public partial class RealtimeEditWindow : Window
         private static ControlTemplate BuildCopyHandleTemplate(double handleSize, double uiScale)
         {
             var handle = new FrameworkElementFactory(typeof(Border));
-            handle.SetValue(Border.BackgroundProperty, CopyStroke);
-            handle.SetValue(Border.BorderBrushProperty, HandleFill);
-            handle.SetValue(Border.BorderThicknessProperty, new Thickness(1.5 * uiScale));
+            handle.SetValue(Border.BackgroundProperty, CopyLabelFill);
+            handle.SetValue(Border.BorderBrushProperty, FrameStroke);
+            handle.SetValue(Border.BorderThicknessProperty, new Thickness(2 * uiScale));
             handle.SetValue(Border.CornerRadiusProperty, new CornerRadius(handleSize / 2));
             return new ControlTemplate(typeof(Thumb)) { VisualTree = handle };
         }
@@ -2058,14 +2039,16 @@ public partial class RealtimeEditWindow : Window
             glyph.SetValue(System.Windows.Shapes.Shape.StretchProperty, Stretch.Uniform);
             glyph.SetValue(FrameworkElement.WidthProperty, size * 0.55);
             glyph.SetValue(FrameworkElement.HeightProperty, size * 0.55);
-            glyph.SetValue(System.Windows.Shapes.Shape.StrokeProperty, RemoveForeground);
-            glyph.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 1.2 * uiScale);
+            glyph.SetValue(System.Windows.Shapes.Shape.StrokeProperty, FrameStroke);
+            glyph.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 2 * uiScale);
             glyph.SetValue(System.Windows.Shapes.Shape.StrokeStartLineCapProperty, PenLineCap.Round);
             glyph.SetValue(System.Windows.Shapes.Shape.StrokeEndLineCapProperty, PenLineCap.Round);
             glyph.SetValue(System.Windows.Shapes.Shape.StrokeLineJoinProperty, PenLineJoin.Round);
 
             var chip = new FrameworkElementFactory(typeof(Border));
             chip.SetValue(Border.BackgroundProperty, RestoreFill);
+            chip.SetValue(Border.BorderBrushProperty, FrameStroke);
+            chip.SetValue(Border.BorderThicknessProperty, new Thickness(2 * uiScale));
             chip.SetValue(Border.CornerRadiusProperty, new CornerRadius(size / 2));
             chip.AppendChild(glyph);
 

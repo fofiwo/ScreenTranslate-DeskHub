@@ -52,16 +52,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid>
-                            <Border x:Name="Root" Background="{TemplateBinding Background}" Padding="12,0" CornerRadius="8">
+                            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="2" Padding="10,0" CornerRadius="8">
                                 <ContentPresenter VerticalAlignment="Center"/>
                             </Border>
-                            <Border x:Name="SelectionMark" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Background="Transparent"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/></Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
-                                <Setter TargetName="SelectionMark" Property="Background" Value="{DynamicResource AppAccent}"/>
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ProductInk}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource AppAccent}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
@@ -87,7 +86,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid Background="Transparent">
-                            <Border x:Name="Surface" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border>
+                            <Border x:Name="Surface" CornerRadius="8" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/></Trigger>
@@ -108,12 +107,13 @@
     <Grid x:Name="WindowRoot" Background="{DynamicResource AppWindowBg}">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="QuickControlsColumn" Width="0"/></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Grid x:Name="WindowTitleBar" Grid.ColumnSpan="2">
+        <Grid x:Name="WindowTitleBar" Grid.ColumnSpan="2" Background="{DynamicResource ProductNavy}">
+            <Border BorderBrush="{DynamicResource ProductInk}" BorderThickness="0,0,0,2" IsHitTestVisible="False"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
                 <Button x:Name="SidebarToggleBtn" Style="{StaticResource WindowSidebarToggle}" Content="&#xE700;" WindowChrome.IsHitTestVisibleInChrome="True" Click="SidebarToggleBtn_Click"/>
-                <TextBlock Text="ScreenTranslate" FontSize="12" Margin="12,0" Foreground="{DynamicResource AppTextSecondary}" VerticalAlignment="Center"/>
+                <TextBlock Text="ScreenTranslate" FontSize="13" FontWeight="Bold" Margin="12,0" Foreground="{DynamicResource ProductPaper}" VerticalAlignment="Center"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button x:Name="MinimizeBtn" Style="{StaticResource WindowCaptionButton}" Content="&#xE921;" Click="MinimizeBtn_Click"/>
                 <Button x:Name="MaximizeBtn" Style="{StaticResource WindowCaptionButton}" Content="&#xE922;" Click="MaximizeBtn_Click"/>
                 <Button x:Name="CloseBtn" Style="{StaticResource WindowCloseButton}" Content="&#xE8BB;" Click="CloseBtn_Click"/>
@@ -121,12 +121,12 @@
         </Grid>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="216" MinWidth="0"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Border Background="{DynamicResource ProductRailBg}">
+            <Border Background="{DynamicResource ProductRailBg}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="0,0,2,0">
             <DockPanel x:Name="RailPanel" Margin="12,8,12,12" ClipToBounds="True">
                 <StackPanel DockPanel.Dock="Top" Margin="10,12,0,8">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="/ScreenTranslate;component/icons/screentranslate-logo.png" Width="30" Height="30" Margin="0,0,8,0" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="ScreenTranslate Logo"/>
-                        <TextBlock Text="ScreenTranslate" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource ProductBrandBadge}"><TextBlock Text="S" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ProductNavy}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <TextBlock Text="ScreenTranslate" Margin="8,0,0,0" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock Text="翻译、剪贴板与资料管理" FontSize="12" Margin="0,8,0,0" Foreground="{DynamicResource AppTextSecondary}"/>
                 </StackPanel>
@@ -145,15 +145,15 @@
                     <StackPanel>
                         <TextBlock Text="工具" Margin="12,0,0,6" FontSize="11" Foreground="{DynamicResource AppTextSecondary}"/>
                         <RadioButton x:Name="TranslationNav" Style="{StaticResource RailNavigation}" GroupName="ShellNav" Checked="TranslationNav_Checked">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7A8;" Style="{StaticResource ProductGlyph}"/><TextBlock Text="屏幕翻译" VerticalAlignment="Center"/></StackPanel>
+                            <StackPanel Orientation="Horizontal"><Border Style="{StaticResource ProductBrandBadge}" Background="{DynamicResource ProductRose}" Margin="0,0,9,0"><TextBlock Text="&#xE7A8;" Style="{StaticResource ProductGlyph}" FontSize="13" Foreground="{DynamicResource ProductNavy}" Margin="0" HorizontalAlignment="Center"/></Border><TextBlock Text="屏幕翻译" VerticalAlignment="Center"/></StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ScreenshotNav" Style="{StaticResource RailNavigation}" GroupName="ShellNav" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE91B;" Style="{StaticResource ProductGlyph}"/><TextBlock Text="截图工具" VerticalAlignment="Center"/></StackPanel>
+                            <StackPanel Orientation="Horizontal"><Border Style="{StaticResource ProductBrandBadge}" Background="{DynamicResource ProductSky}" Margin="0,0,9,0"><TextBlock Text="&#xE91B;" Style="{StaticResource ProductGlyph}" FontSize="13" Foreground="{DynamicResource ProductNavy}" Margin="0" HorizontalAlignment="Center"/></Border><TextBlock Text="截图工具" VerticalAlignment="Center"/></StackPanel>
                         </RadioButton>
                         <Button x:Name="ClipboardHistoryBtn" Style="{StaticResource RailEntry}" Click="ClipboardHistoryBtn_Click" AutomationProperties.Name="剪贴板历史，打开独立窗口" AutomationProperties.AcceleratorKey="{Binding Text, ElementName=ClipboardHotkeyText}">
                             <Button.ToolTip><StackPanel><TextBlock Text="打开剪贴板历史浮窗"/><TextBlock x:Name="ClipboardHotkeyText" Margin="0,4,0,0"/></StackPanel></Button.ToolTip>
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE77F;" Style="{StaticResource ProductGlyph}"/>
+                                <Border Style="{StaticResource ProductBrandBadge}" Background="{DynamicResource ProductYellow}" Margin="0,0,9,0"><TextBlock Text="&#xE77F;" Style="{StaticResource ProductGlyph}" FontSize="13" Foreground="{DynamicResource ProductNavy}" Margin="0" HorizontalAlignment="Center"/></Border>
                                 <TextBlock Grid.Column="1" Text="剪贴板历史" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="2" Text="&#xE8A7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
                             </Grid>
@@ -161,7 +161,7 @@
                         <Button x:Name="LibraryBtn" Style="{StaticResource RailEntry}" Click="LibraryBtn_Click" AutomationProperties.Name="提示词与模型资料，打开独立窗口" AutomationProperties.AcceleratorKey="{Binding Text, ElementName=LibraryHotkeyText}">
                             <Button.ToolTip><StackPanel><TextBlock Text="打开提示词与模型资料独立窗口"/><TextBlock x:Name="LibraryHotkeyText" Margin="0,4,0,0"/></StackPanel></Button.ToolTip>
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="&#xE8F1;" Style="{StaticResource ProductGlyph}"/>
+                                <Border Style="{StaticResource ProductBrandBadge}" Background="{DynamicResource ProductMint}" Margin="0,0,9,0"><TextBlock Text="&#xE8F1;" Style="{StaticResource ProductGlyph}" FontSize="13" Foreground="{DynamicResource ProductNavy}" Margin="0" HorizontalAlignment="Center"/></Border>
                                 <TextBlock Grid.Column="1" Text="提示词与模型资料" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="2" Text="&#xE8A7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
                             </Grid>

@@ -197,7 +197,7 @@
                                     <Ellipse x:Name="Ring"
                                              Width="16" Height="16"
                                              Stroke="{DynamicResource AppTextSecondary}"
-                                             StrokeThickness="1.5"
+                                             StrokeThickness="2"
                                              VerticalAlignment="Center"
                                              Margin="0,0,9,0"/>
                                     <TextBlock Text="{TemplateBinding Tag}"
@@ -351,14 +351,11 @@
                     CornerRadius="12"
                     Background="{DynamicResource AppCardBg}"
                     BorderBrush="{DynamicResource AppBorder}"
-                    BorderThickness="1"
+                    BorderThickness="2"
                     RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform>
                     <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
                 </Border.RenderTransform>
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.3" Color="#000000"/>
-                </Border.Effect>
 
                 <Grid Margin="24,18,24,18">
                     <Grid.RowDefinitions>
@@ -489,7 +486,7 @@
                                           Margin="8,1,0,0"
                                           Stretch="Uniform"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.4"
+                                          StrokeThickness="2"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
                                           StrokeLineJoin="Round"
@@ -805,7 +802,7 @@
                                      ShowParamDescriptions. -->
                                 <!-- {} escapes the brace: XAML reads a leading { as a markup extension. -->
                                 <Border BorderBrush="{DynamicResource AppBorder}"
-                                        BorderThickness="1"
+                                        BorderThickness="2"
                                         CornerRadius="8"
                                         ClipToBounds="True">
                                     <Grid Grid.IsSharedSizeScope="True">
@@ -958,10 +955,7 @@
                     CornerRadius="12"
                     Background="{DynamicResource AppCardBg}"
                     BorderBrush="{DynamicResource AppBorder}"
-                    BorderThickness="1">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.3" Color="#000000"/>
-                </Border.Effect>
+                    BorderThickness="2">
 
                 <StackPanel Margin="24,20,24,20">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -1022,10 +1016,7 @@
                     CornerRadius="12"
                     Background="{DynamicResource AppCardBg}"
                     BorderBrush="{DynamicResource AppBorder}"
-                    BorderThickness="1">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.3" Color="#000000"/>
-                </Border.Effect>
+                    BorderThickness="2">
 
                 <StackPanel Margin="24,20,24,20">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">

@@ -5,9 +5,11 @@
         <StackPanel Margin="36,30,36,28">
             <TextBlock Text="截图工具" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="截图、标注、贴到桌面，也能查看屏幕颜色。" Style="{StaticResource PageSubtitle}" Margin="0,8,0,24"/>
-            <Border Background="{DynamicResource AppAccentSubtle}" CornerRadius="12" Padding="24">
-                <StackPanel>
-                    <TextBlock Text="框选后编辑，复制即用" FontSize="21" FontWeight="SemiBold"/>
+            <Border Background="{DynamicResource ProductSky}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="18" Padding="24">
+                <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,18,0" TextElement.Foreground="{DynamicResource ProductNavy}">
+                    <TextBlock Text="框选后编辑，复制即用" FontSize="26" FontWeight="Bold"/>
                     <TextBlock Text="拖出截图范围，再用矩形、箭头、画笔、文字或马赛克标注。" Style="{StaticResource ProductHint}" Margin="0,10,0,18"/>
                     <WrapPanel>
                         <Button x:Name="StartScreenshotButton" Content="开始截图" Style="{StaticResource ProductButton}" Click="Screenshot_Click" ToolTipService.ShowOnDisabled="True"/>
@@ -15,10 +17,13 @@
                     </WrapPanel>
                     <TextBlock x:Name="AvailabilityText" Style="{StaticResource ProductHint}" Margin="0,12,0,0"/>
                 </StackPanel>
+                <ContentControl Grid.Column="1" Content="［ ］" ContentTemplate="{StaticResource ProductRetroMonitor}"
+                                VerticalAlignment="Center" Focusable="False" IsHitTestVisible="False"/>
+                </Grid>
             </Border>
             <Grid Margin="0,24,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="10" Padding="20">
+                <Border Background="{DynamicResource AppHeaderBg}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="14" Padding="20">
                 <StackPanel>
                     <TextBlock Text="桌面贴图" Style="{StaticResource ProductSectionTitle}"/>
                     <TextBlock Text="把剪贴板图片贴到桌面。多张并存，默认按原始像素显示；拖动移动，滚轮缩放，右键复制、恢复原始尺寸或关闭。" Style="{StaticResource ProductHint}"/>
@@ -26,7 +31,7 @@
                     <TextBlock x:Name="PinShortcutText" Style="{StaticResource ProductHint}" Margin="0,8,0,0"/>
                 </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Background="{DynamicResource AppHeaderBg}" CornerRadius="10" Padding="20">
+                <Border Grid.Column="2" Background="{DynamicResource AppHeaderBg}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="14" Padding="20">
                 <StackPanel>
                     <TextBlock Text="屏幕取色" Style="{StaticResource ProductSectionTitle}"/>
                     <TextBlock Text="进入截图后移动鼠标，查看当前位置的 HEX 与 RGB。按 C 复制色值并保留截图界面，默认 #RRGGBB，轻按 Shift 切换 HEX／RGB；文字编辑时 C 正常输入。" Style="{StaticResource ProductHint}"/>

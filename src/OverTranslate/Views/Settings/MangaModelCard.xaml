@@ -9,47 +9,27 @@
         <DrawingImage x:Key="MangaModelIcon">
             <DrawingImage.Drawing>
                 <DrawingGroup ClipGeometry="M0,0 H48 V48 H0 Z">
-                    <GeometryDrawing>
-                        <GeometryDrawing.Brush>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Offset="0" Color="#4FA3F7"/>
-                                <GradientStop Offset="1" Color="#1F6FE5"/>
-                            </LinearGradientBrush>
-                        </GeometryDrawing.Brush>
+                    <GeometryDrawing Brush="#C8B4FB">
+                        <GeometryDrawing.Pen><Pen Brush="#121218" Thickness="2"/></GeometryDrawing.Pen>
                         <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="0,0,48,48" RadiusX="12" RadiusY="12"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing>
-                        <GeometryDrawing.Brush>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset="0"    Color="#38FFFFFF"/>
-                                <GradientStop Offset="0.55" Color="#00FFFFFF"/>
-                            </LinearGradientBrush>
-                        </GeometryDrawing.Brush>
-                        <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="0,0,48,48" RadiusX="12" RadiusY="12"/>
-                        </GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing>
-                        <GeometryDrawing.Pen>
-                            <Pen Brush="#29FFFFFF" Thickness="1"/>
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="0.5,0.5,47,47" RadiusX="11.5" RadiusY="11.5"/>
+                            <RectangleGeometry Rect="1,1,46,46" RadiusX="11" RadiusY="11"/>
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
                     <GeometryDrawing Brush="#FFFFFF"
-                                     Geometry="M 21,12.5 c 8,0,13.5,4.6,13.5,10.8 S 29,34,21,34 c -1.3,0,-2.6,-.1,-3.8,-.4 c -1.9,2.2,-4.7,3.9,-8.2,4.6 c 1.4,-1.5,2.3,-3.3,2.6,-5.3 C 8.6,31,7.5,27.4,7.5,23.3 C 7.5,17.1,13,12.5,21,12.5 Z"/>
+                                     Geometry="M 21,12.5 c 8,0,13.5,4.6,13.5,10.8 S 29,34,21,34 c -1.3,0,-2.6,-.1,-3.8,-.4 c -1.9,2.2,-4.7,3.9,-8.2,4.6 c 1.4,-1.5,2.3,-3.3,2.6,-5.3 C 8.6,31,7.5,27.4,7.5,23.3 C 7.5,17.1,13,12.5,21,12.5 Z">
+                        <GeometryDrawing.Pen><Pen Brush="#121218" Thickness="2" LineJoin="Round"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
                     <!-- Three columns read right to left. -->
                     <GeometryDrawing Geometry="M 27,18.5 L 27,28.5 M 21,18.5 L 21,26 M 15,18.5 L 15,23.5">
                         <GeometryDrawing.Pen>
-                            <Pen Brush="#1E63D6" Thickness="2.6" StartLineCap="Round" EndLineCap="Round"/>
+                            <Pen Brush="#121218" Thickness="2" StartLineCap="Round" EndLineCap="Round"/>
                         </GeometryDrawing.Pen>
                     </GeometryDrawing>
                     <!-- The sparkle: a model, not a plain reader. -->
-                    <GeometryDrawing Brush="#F2FFFFFF"
-                                     Geometry="M 38.5,5.5 c .5,3.2,1.8,4.5,5,5 c -3.2,.5,-4.5,1.8,-5,5 c -.5,-3.2,-1.8,-4.5,-5,-5 c 3.2,-.5,4.5,-1.8,5,-5 Z"/>
+                    <GeometryDrawing Brush="#FFE58C"
+                                     Geometry="M 38.5,5.5 c .5,3.2,1.8,4.5,5,5 c -3.2,.5,-4.5,1.8,-5,5 c -.5,-3.2,-1.8,-4.5,-5,-5 c 3.2,-.5,4.5,-1.8,5,-5 Z">
+                        <GeometryDrawing.Pen><Pen Brush="#121218" Thickness="2" LineJoin="Round"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
                 </DrawingGroup>
             </DrawingImage.Drawing>
         </DrawingImage>
@@ -163,7 +143,7 @@
 
     <Border x:Name="MangaCard"
             CornerRadius="12"
-            BorderThickness="1"
+            BorderThickness="2"
             Background="{DynamicResource MangaCardBg}"
             BorderBrush="{DynamicResource MangaCardBorder}"
             TextElement.Foreground="{DynamicResource MangaCardFg}"
@@ -171,20 +151,10 @@
         <Grid x:Name="MangaCardBody" SizeChanged="MangaCardBody_SizeChanged">
             <!-- A glow from the top right corner, and a few faint columns under it:
                  vertical text, hinted at, rather than a picture of a manga page. -->
-            <Rectangle Width="260" Height="180"
-                       HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Fill="{DynamicResource MangaCardGlow}"
-                       IsHitTestVisible="False"/>
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="0,62,18,0"
                         IsHitTestVisible="False">
-                <StackPanel.OpacityMask>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Offset="0.3"  Color="#FF000000"/>
-                        <GradientStop Offset="0.95" Color="#00000000"/>
-                    </LinearGradientBrush>
-                </StackPanel.OpacityMask>
                 <Border Width="5" Height="120" CornerRadius="3" VerticalAlignment="Top"
                         Background="{DynamicResource MangaCardColumn}"/>
                 <Border Width="5" Height="84" CornerRadius="3" VerticalAlignment="Top" Margin="9,0,0,0"
@@ -213,10 +183,6 @@
                     </Grid.RowDefinitions>
                     <Image Grid.Column="0" Grid.RowSpan="2" Width="44" Height="44"
                            Source="{StaticResource MangaModelIcon}">
-                        <Image.Effect>
-                            <DropShadowEffect Color="#1F6FE5" Opacity="0.40"
-                                              BlurRadius="20" ShadowDepth="4" Direction="270"/>
-                        </Image.Effect>
                     </Image>
                     <TextBlock x:Name="MangaCardTitle" Grid.Column="1"
                                Margin="12,0,12,0"
@@ -227,11 +193,12 @@
                     <Border x:Name="MangaChip" Grid.Column="2" Grid.RowSpan="2"
                             VerticalAlignment="Center"
                             CornerRadius="12"
-                            Padding="8,4,10,4"
-                            BorderThickness="1"
+                            MinHeight="28"
+                            Padding="9,4"
+                            BorderThickness="2"
                             Background="{DynamicResource MangaCardChipBg}"
                             BorderBrush="{DynamicResource MangaCardChipBorder}">
-                        <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Ellipse x:Name="MangaChipDot" Width="7" Height="7"
                                      VerticalAlignment="Center"/>
                             <TextBlock x:Name="MangaChipText" Margin="6,0,0,0"
@@ -252,7 +219,7 @@
 
                 <Border CornerRadius="10"
                         Padding="4,10"
-                        BorderThickness="1"
+                        BorderThickness="2"
                         Background="{DynamicResource MangaCardFeatureBg}"
                         BorderBrush="{DynamicResource MangaCardFeatureBorder}">
                     <Grid>
@@ -263,18 +230,18 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Opacity="0.9">
                             <Path Width="20" Height="20"
-                                  Stroke="{DynamicResource MangaCardFeatureIcon}" StrokeThickness="1.7"
+                                  Stroke="{DynamicResource MangaCardFeatureIcon}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Data="M 13.5,3.5 L 13.5,16.5 M 9.5,3.5 L 9.5,12.5 M 5.5,3.5 L 5.5,9.5"/>
                             <TextBlock x:Name="MangaFeature1" Margin="4,5,4,0" FontSize="12"
                                        TextAlignment="Center" TextWrapping="Wrap"
                                        Text="{DynamicResource S.Settings.MangaModelsFeatureVertical}"/>
                         </StackPanel>
-                        <Border Grid.Column="1" BorderThickness="1,0,0,0"
+                        <Border Grid.Column="1" BorderThickness="2,0,0,0"
                                 BorderBrush="{DynamicResource MangaCardFeatureDivider}">
                             <StackPanel Opacity="0.9">
                                 <Path Width="20" Height="20"
-                                      Stroke="{DynamicResource MangaCardFeatureIcon}" StrokeThickness="1.7"
+                                      Stroke="{DynamicResource MangaCardFeatureIcon}" StrokeThickness="2"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                       Data="M 3.5,10 A 6.5,6.5 0 1 1 16.5,10 A 6.5,6.5 0 1 1 3.5,10 Z M 7,10 L 9,12 L 13,7.8"/>
                                 <TextBlock x:Name="MangaFeature2" Margin="4,5,4,0" FontSize="12"
@@ -282,7 +249,7 @@
                                            Text="{DynamicResource S.Settings.MangaModelsFeatureMissed}"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" BorderThickness="1,0,0,0"
+                        <Border Grid.Column="2" BorderThickness="2,0,0,0"
                                 BorderBrush="{DynamicResource MangaCardFeatureDivider}">
                             <StackPanel Opacity="0.9">
                                 <Path Width="20" Height="20"
@@ -316,7 +283,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Path x:Name="MangaModelsDownloadIcon" Width="16" Height="16" VerticalAlignment="Center"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.8"
+                                  StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Data="M 8,2.5 L 8,10.5 M 4.5,7.5 L 8,11 l 3.5,-3.5 M 3,13.5 h 10"/>
                             <TextBlock x:Name="MangaModelsDownloadText" Margin="8,0,0,0"
@@ -340,10 +307,7 @@
                             <Border x:Name="MangaModelsProgressFill"
                                     HorizontalAlignment="Left" Width="0" CornerRadius="3">
                                 <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                        <GradientStop Offset="0" Color="#3B82F6"/>
-                                        <GradientStop Offset="1" Color="#52C4FA"/>
-                                    </LinearGradientBrush>
+                                    <SolidColorBrush Color="#B9F0DB"/>
                                 </Border.Background>
                             </Border>
                         </Border>
@@ -366,7 +330,7 @@
                          sentence says why, as before. -->
                     <Border x:Name="MangaModelsStatusBox"
                             Visibility="Collapsed"
-                            CornerRadius="8" Padding="12,10" BorderThickness="1"
+                            CornerRadius="8" Padding="12,10" BorderThickness="2"
                             Background="Transparent"
                             MouseLeftButtonDown="MangaModelsStatusBox_MouseLeftButtonDown">
                         <Grid>

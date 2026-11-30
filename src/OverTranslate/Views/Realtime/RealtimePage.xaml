@@ -7,8 +7,8 @@
         <Style x:Key="ProductRealtimeSection" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource AppHeaderBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppSubtleBorder}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="20"/>
             <Setter Property="Margin" Value="0,0,0,22"/>
         </Style>
@@ -129,7 +129,7 @@
                      user may set in any order — the second one cannot be answered until the first
                      is, and the whole card changes with that answer. A number says that where a
                      heading only names it. -->
-                <Border Style="{StaticResource ProductRealtimeSection}">
+                <Border Style="{StaticResource ProductRealtimeSection}" Background="{DynamicResource AppListSelectedBg}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="200"/>
@@ -464,69 +464,19 @@
                                         <Border x:Name="PreviewChecker"
                                                 Background="{StaticResource TransparencyChecker}"/>
 
-                                        <!-- Blurred as a group rather than drawn soft: a handful of
-                                             hard ellipses put through one blur is what gives the
-                                             out-of-focus look, and it keeps the shapes legible in
-                                             the markup. Every piece is oversized and hangs past the
-                                             frame, so the blur melts the shapes into each other
-                                             instead of fading the frame out at its own edges — the
-                                             Border above clips whatever spills.
-
-                                             Inside a canvas, sized to it by binding, because those
-                                             oversized pieces are also measured: with the frame no
-                                             longer a fixed 96 high, a 170-high ellipse made it 170
-                                             high in 自動 too. A canvas asks its parent for no room
-                                             at all, so the frame is sized by the band alone and the
-                                             scene is laid over whatever that comes to. -->
                                         <Canvas x:Name="PreviewSceneHost">
-                                        <Grid x:Name="PreviewScene" Visibility="Collapsed"
-                                              Width="{Binding ActualWidth, ElementName=PreviewSceneHost}"
-                                              Height="{Binding ActualHeight, ElementName=PreviewSceneHost}">
-                                            <Grid.Effect>
-                                                <BlurEffect Radius="26"/>
-                                            </Grid.Effect>
-
-                                            <Rectangle Margin="-40">
-                                                <Rectangle.Fill>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                        <GradientStop Offset="0"   Color="#0C2A34"/>
-                                                        <GradientStop Offset="0.5" Color="#154654"/>
-                                                        <GradientStop Offset="1"   Color="#07161F"/>
-                                                    </LinearGradientBrush>
-                                                </Rectangle.Fill>
-                                            </Rectangle>
-
-                                            <!-- Placed so that the middle band — where the
-                                                 translation goes — crosses three of them. A strip of
-                                                 one flat colour would leave 自動 with nothing to
-                                                 show. -->
-                                            <Ellipse Width="240" Height="150" Opacity="0.55"
-                                                     Fill="#3E9FB8"
-                                                     HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                     Margin="-40,-44,0,0"/>
-                                            <Ellipse Width="180" Height="130" Opacity="0.34"
-                                                     Fill="#74D6C2"
-                                                     HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                     Margin="150,16,0,0"/>
-                                            <Ellipse Width="230" Height="170" Opacity="0.38"
-                                                     Fill="#D9A566"
-                                                     HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                     Margin="0,0,30,0"/>
-                                            <Ellipse Width="96" Height="96" Opacity="0.5"
-                                                     Fill="#BFE9F2"
-                                                     HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                     Margin="0,-26,150,0"/>
-
-                                            <Rectangle Height="44" Margin="-40,0,-40,-12"
-                                                       VerticalAlignment="Bottom">
-                                                <Rectangle.Fill>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                        <GradientStop Offset="0" Color="#0005080C"/>
-                                                        <GradientStop Offset="1" Color="#9905080C"/>
-                                                    </LinearGradientBrush>
-                                                </Rectangle.Fill>
-                                            </Rectangle>
-                                        </Grid>
+                                            <Grid x:Name="PreviewScene" Visibility="Collapsed"
+                                                  Width="{Binding ActualWidth, ElementName=PreviewSceneHost}"
+                                                  Height="{Binding ActualHeight, ElementName=PreviewSceneHost}"
+                                                  Background="{DynamicResource ProductNavy}">
+                                                <Ellipse Width="182" Height="112" Margin="-24,0,0,0" HorizontalAlignment="Left"
+                                                         Fill="{DynamicResource ProductSky}" Stroke="{DynamicResource ProductInk}" StrokeThickness="2"/>
+                                                <Rectangle Width="230" Height="63" RadiusX="18" RadiusY="18" HorizontalAlignment="Right" Margin="0,0,22,0"
+                                                           Fill="{DynamicResource ProductMint}" Stroke="{DynamicResource ProductInk}" StrokeThickness="2"
+                                                           RenderTransformOrigin=".5,.5">
+                                                    <Rectangle.RenderTransform><RotateTransform Angle="-9"/></Rectangle.RenderTransform>
+                                                </Rectangle>
+                                            </Grid>
                                         </Canvas>
 
                                         <!-- The margin only shows once the band is taller than the

@@ -582,6 +582,7 @@ public partial class ToolbarWindow : Window
     private void SizeSelectorsToClosedLabels()
     {
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var inset = (Thickness)FindResource("ComboBoxContentInset");
 
         SrcLangBox.Width  = ClosedWidth(SrcLangBox, LanguageData.OcrSourceLanguages.Select(l => l.ShortName));
         TgtLangBox.Width  = ClosedWidth(TgtLangBox, LanguageData.TargetLanguages.Select(l => l.ShortName));
@@ -599,10 +600,8 @@ public partial class ToolbarWindow : Window
                 System.Windows.Media.Brushes.Black,
                 dpi).WidthIncludingTrailingWhitespace);
 
-            // The label sits in ModernComboBox's ContentSite, inset 9 on the left and 28 on the
-            // right to clear the arrow, inside a 1px border either side. The last pixel is for
-            // rounding: half a pixel short is a whole character replaced by an ellipsis.
-            return Math.Min(Math.Ceiling(widest) + 9 + 28 + 2 + 1, MaxSelectorWidth);
+            // The template and width calculation share the space reserved for the chevron.
+            return Math.Min(Math.Ceiling(widest) + inset.Left + inset.Right + 1, MaxSelectorWidth);
         }
     }
 

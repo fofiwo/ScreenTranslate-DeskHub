@@ -23,7 +23,7 @@
                             <Ellipse Margin="4"
                                      Fill="{TemplateBinding Background}"
                                      Stroke="{DynamicResource ToolbarSwatchEdge}"
-                                     StrokeThickness="1"/>
+                                     StrokeThickness="2"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -38,17 +38,10 @@
             </Setter>
         </Style>
 
-        <!-- The two handles: white rings, so they read on every colour under them, with a hairline of
-             shadow for the white end of the square. -->
         <Style x:Key="PickerThumb" TargetType="Ellipse">
             <Setter Property="Stroke" Value="White"/>
             <Setter Property="StrokeThickness" Value="2"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.6" Color="#000000"/>
-                </Setter.Value>
-            </Setter>
         </Style>
     </UserControl.Resources>
 
@@ -83,7 +76,10 @@
                 </Border.Background>
             </Border>
             <Canvas IsHitTestVisible="False">
-                <Ellipse x:Name="SquareThumb" Width="16" Height="16" Style="{StaticResource PickerThumb}"/>
+                <Grid x:Name="SquareThumbHost" Width="16" Height="16" IsHitTestVisible="False">
+                    <Ellipse Stroke="{DynamicResource ProductInk}" StrokeThickness="2"/>
+                    <Ellipse x:Name="SquareThumb" Margin="2" Style="{StaticResource PickerThumb}"/>
+                </Grid>
             </Canvas>
         </Grid>
 
@@ -112,7 +108,10 @@
                 </Border.Background>
             </Border>
             <Canvas IsHitTestVisible="False">
-                <Ellipse x:Name="HueThumb" Width="18" Height="18" Style="{StaticResource PickerThumb}"/>
+                <Grid x:Name="HueThumbHost" Width="18" Height="18" IsHitTestVisible="False">
+                    <Ellipse Stroke="{DynamicResource ProductInk}" StrokeThickness="2"/>
+                    <Ellipse x:Name="HueThumb" Margin="2" Style="{StaticResource PickerThumb}"/>
+                </Grid>
             </Canvas>
         </Grid>
 
@@ -138,7 +137,7 @@
                 <Path Width="14" Height="14"
                       Stretch="None"
                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                      StrokeThickness="1.3"
+                      StrokeThickness="2"
                       StrokeStartLineCap="Round"
                       StrokeEndLineCap="Round"
                       StrokeLineJoin="Round"

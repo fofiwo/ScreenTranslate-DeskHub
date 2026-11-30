@@ -249,4 +249,15 @@
     <SolidColorBrush x:Key="ProductHeroSecondary" Color="#544000"/>
     <SolidColorBrush x:Key="ProductRailBg" Color="#141D32"/>
     <SolidColorBrush x:Key="ProductFrameAccent" Color="#003DA6"/>
+
+    <!-- Palette for illustrated and framed product surfaces. -->
+    <SolidColorBrush x:Key="ProductInk" Color="#121218"/>
+    <SolidColorBrush x:Key="ProductNavy" Color="#182342"/>
+    <SolidColorBrush x:Key="ProductPaper" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ProductLilac" Color="#C8B4FB"/>
+    <SolidColorBrush x:Key="ProductRose" Color="#FF83C0"/>
+    <SolidColorBrush x:Key="ProductYellow" Color="#FFE58C"/>
+    <SolidColorBrush x:Key="ProductMint" Color="#B9F0DB"/>
+    <SolidColorBrush x:Key="ProductSky" Color="#A9DDFF"/>
+    <SolidColorBrush x:Key="ProductBlush" Color="#FFD9EB"/>
 </ResourceDictionary>

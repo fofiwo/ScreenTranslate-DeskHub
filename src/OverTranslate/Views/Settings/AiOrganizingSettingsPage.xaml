@@ -11,7 +11,7 @@
             <TextBlock Text="模型 ID"/>
             <TextBox x:Name="AiModel" Style="{StaticResource ModernTextBox}" Height="40" Margin="0,8,0,16" TextChanged="Input_Changed" AutomationProperties.Name="AI 整理模型 ID"/>
             <TextBlock x:Name="KeyHint" Text="API Key（本地接口可留空）"/>
-            <PasswordBox x:Name="AiKey" Height="40" Padding="8" Margin="0,8,0,16" PasswordChanged="Input_Changed" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}" AutomationProperties.Name="AI 整理 API Key"/>
+            <PasswordBox Style="{StaticResource ProductPasswordBox}" x:Name="AiKey" Height="40" Padding="8" Margin="0,8,0,16" PasswordChanged="Input_Changed" Background="{DynamicResource AppInputBg}" Foreground="{DynamicResource AppTextPrimary}" BorderBrush="{DynamicResource AppInputBorder}" AutomationProperties.Name="AI 整理 API Key"/>
             <CheckBox x:Name="AiAutomatic" Content="新建时同时整理标题、描述和标签" Style="{StaticResource ModernCheckBox}" Checked="Input_Changed" Unchecked="Input_Changed"/>
             <TextBlock Text="新建提示词保存后会自动分类。此开关仅控制是否同时整理标题、描述和标签；AI 分类使用本页的服务配置。" Style="{StaticResource ProductHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
             <TextBlock Text="自动分类及手动整理会将提示词正文和已有分类发送给以上服务，可能消耗服务额度。超出单批 60,000 字符时会提示拆分，不会截断正文。" Style="{StaticResource ProductHint}" TextWrapping="Wrap" Margin="0,8,0,16"/>

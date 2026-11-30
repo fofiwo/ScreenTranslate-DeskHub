@@ -48,10 +48,20 @@ public sealed partial class ScreenTranslateShellTests
             var sizeText = (TextBlock)sizeBadge.Child;
             Assert.Equal(Visibility.Collapsed, sizeBadge.Visibility);
             Set("_isDragging", true);
+            Invoke("SetFrameVisibility", true);
             Set("_dpiX", 1.25);
             Set("_dpiY", 1.25);
             Invoke("DrawRect", new Point(280, 240), new Point(80, 120));
             Assert.False(capture.HasSelection);
+            var boundary = Assert.IsType<System.Windows.Shapes.Rectangle>(capture.FindName("SelectionRect"));
+            var backing = Assert.IsType<System.Windows.Shapes.Rectangle>(capture.FindName("SelectionFill"));
+            Assert.Equal(Visibility.Visible, boundary.Visibility);
+            Assert.Equal(Visibility.Visible, backing.Visibility);
+            var ink = Assert.IsType<SolidColorBrush>(boundary.Stroke).Color;
+            var paper = Assert.IsType<SolidColorBrush>(backing.Stroke).Color;
+            Assert.Equal(2, boundary.StrokeThickness);
+            Assert.True(backing.StrokeThickness > boundary.StrokeThickness);
+            Assert.True(Contrast(ink, paper) >= 10);
             Assert.Equal(Visibility.Visible, sizeBadge.Visibility);
             Assert.Equal("250 × 150 px", sizeText.Text);
             Assert.Equal(80, Canvas.GetLeft(sizeBadge));
@@ -293,7 +303,9 @@ public sealed partial class ScreenTranslateShellTests
             capture.UpdateLayout();
             var hud = (FrameworkElement)Get("_snipColorHud")!;
             Assert.False(hud.IsHitTestVisible);
-            Assert.Null(((Border)hud).Background);
+            var hudForeground = Assert.IsType<SolidColorBrush>(((TextBlock)Get("_snipColorLabel")!).Foreground).Color;
+            var hudBackground = Assert.IsType<SolidColorBrush>(((Border)hud).Background).Color;
+            Assert.True(Contrast(hudForeground, hudBackground) >= 4.5);
             Assert.InRange(Canvas.GetLeft(hud), 100 / sx, 700 / sx - hud.ActualWidth);
             Assert.InRange(Canvas.GetTop(hud), 100 / sy, 400 / sy - hud.ActualHeight);
             AssertInside((FrameworkElement)capture.Content, hud);
@@ -534,7 +546,9 @@ public sealed partial class ScreenTranslateShellTests
             var hud = (FrameworkElement)Get("_snipColorHud")!;
             Assert.InRange(Canvas.GetLeft(hud) + hud.ActualWidth, 100, 260);
             Assert.InRange(Canvas.GetTop(hud) + hud.ActualHeight, 100, 170);
-            Assert.Null(((Border)hud).Background); Assert.False(hud.IsHitTestVisible);
+            var background = Assert.IsType<SolidColorBrush>(((Border)hud).Background).Color;
+            Assert.True(Contrast(((SolidColorBrush)label.Foreground).Color, background) >= 4.5);
+            Assert.False(hud.IsHitTestVisible);
             Render(capture, "snip-readable-color", 1000, 700);
         }
         finally { capture.Close(); }

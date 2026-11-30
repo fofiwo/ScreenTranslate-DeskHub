@@ -17,6 +17,7 @@ using Button = System.Windows.Controls.Button;
 using TextBox = System.Windows.Controls.TextBox;
 using ToolTip = System.Windows.Controls.ToolTip;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using Point = System.Windows.Point;
 using OverTranslate.Views.Controls;
 using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
 using ScrollBar = System.Windows.Controls.Primitives.ScrollBar;
@@ -764,6 +765,36 @@ public partial class ClipboardHistoryWindow : Window
         HoverPreviewSource.Inlines.Clear();
         HoverPreviewText.Inlines.Clear();
         HoverPreviewHtml.Inlines.Clear();
+    }
+
+    private void ImagePreview_Opening(object sender, ToolTipEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Image { ToolTip: ToolTip tip } target
+            || tip.Content is not System.Windows.Controls.Image image
+            || ItemsControl.ContainerFromElement(HistoryList, target) is not ListBoxItem card) return;
+
+        var bounds = ScreenGeometry.PhysicalBounds(this);
+        var area = System.Windows.Forms.Screen.FromRectangle(bounds).WorkingArea;
+        var workTopLeft = target.PointFromScreen(new Point(area.Left, area.Top));
+        var workBottom = target.PointFromScreen(new Point(area.Left, area.Bottom)).Y;
+        var windowLeft = target.PointFromScreen(new Point(bounds.Left, bounds.Top)).X;
+        var cardBottom = card.TranslatePoint(new Point(0, card.ActualHeight), target).Y;
+        var bottomInset = tip.Padding.Bottom + tip.BorderThickness.Bottom;
+        var horizontalInsets = tip.Padding.Left + tip.Padding.Right + tip.BorderThickness.Left + tip.BorderThickness.Right;
+        var right = windowLeft - 8;
+        var maxWidth = right - workTopLeft.X - horizontalInsets;
+        var maxHeight = cardBottom - workTopLeft.Y - tip.Padding.Top - tip.BorderThickness.Top;
+        if (maxWidth < 1 || maxHeight < 1 || cardBottom + bottomInset > workBottom)
+        {
+            // 空间不足时跳过悬停，避免 WPF 把弹窗推回列表上方。
+            e.Handled = true;
+            return;
+        }
+
+        image.MaxWidth = Math.Min(1280, maxWidth);
+        image.MaxHeight = Math.Min(960, maxHeight);
+        tip.CustomPopupPlacementCallback = (popupSize, _, _) =>
+            [new CustomPopupPlacement(new Point(right - popupSize.Width, cardBottom + bottomInset - popupSize.Height), PopupPrimaryAxis.None)];
     }
 
     private async void ImagePreview_Opened(object sender, RoutedEventArgs e)

@@ -74,47 +74,16 @@
    <Setter Property="MaxDropDownHeight" Value="308"/>
    <Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/>
    <Setter Property="ItemTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Setter.Value></Setter>
-   <Setter Property="ItemContainerStyle">
-    <Setter.Value>
-     <Style TargetType="ComboBoxItem">
-      <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
-      <Setter Property="Template">
-       <Setter.Value>
-        <ControlTemplate TargetType="ComboBoxItem">
-         <Border x:Name="Option" Background="Transparent" Margin="4,1" Padding="8,0" MinHeight="32" CornerRadius="5">
-          <Grid>
-           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20"/></Grid.ColumnDefinitions>
-           <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0"/>
-           <TextBlock x:Name="Check" Grid.Column="1" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                      Foreground="{DynamicResource AppAccent}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Hidden"/>
-          </Grid>
-         </Border>
-         <ControlTemplate.Triggers>
-          <Trigger Property="IsSelected" Value="True">
-           <Setter TargetName="Option" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
-           <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
-          </Trigger>
-          <Trigger Property="IsHighlighted" Value="True">
-           <Setter TargetName="Option" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
-          </Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
-         </ControlTemplate.Triggers>
-        </ControlTemplate>
-       </Setter.Value>
-      </Setter>
-     </Style>
-    </Setter.Value>
-   </Setter>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="ComboBox">
       <Grid>
        <ToggleButton Template="{StaticResource ComboBoxToggleTemplate}" Focusable="False" ClickMode="Press"
                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
-       <ContentPresenter x:Name="Selection" Margin="10,0,28,0" VerticalAlignment="Center" IsHitTestVisible="False"
+       <ContentPresenter x:Name="Selection" Margin="10,0,37,0" VerticalAlignment="Center" IsHitTestVisible="False"
                          Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
-       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="4,2,27,2" Padding="6,0"
+       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="4,2,37,2" Padding="6,0"
                 Foreground="{TemplateBinding Foreground}" Background="{TemplateBinding Background}" BorderThickness="0"
                 FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
                 VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}"/>
@@ -122,7 +91,7 @@
               AllowsTransparency="True" Focusable="False">
         <Border Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="336"
                 MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="{DynamicResource AppSurfaceBg}"
-                BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" CornerRadius="8" Padding="0,4">
+                BorderBrush="{DynamicResource AppBorder}" BorderThickness="2" CornerRadius="12" Padding="0,4">
          <ScrollViewer CanContentScroll="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
          </ScrollViewer>
@@ -141,11 +110,8 @@
     </Setter.Value>
    </Setter>
   </Style>
-  <Style TargetType="PasswordBox">
+  <Style TargetType="PasswordBox" BasedOn="{StaticResource ProductPasswordBox}">
    <Setter Property="Height" Value="34"/><Setter Property="Padding" Value="9,0"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-   <Setter Property="Background" Value="{DynamicResource AppInputBg}"/><Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource AppInputBorder}"/><Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/>
   </Style>
   <Style TargetType="CheckBox" BasedOn="{StaticResource ModernCheckBox}"/>
   <Style x:Key="LibraryRow" TargetType="ListBoxItem" BasedOn="{StaticResource ProductListItem}">
@@ -221,10 +187,10 @@
        <ToggleButton.Template>
         <ControlTemplate TargetType="ToggleButton">
          <Border x:Name="Surface" Background="{DynamicResource AppInputBg}" BorderBrush="{DynamicResource AppInputBorder}"
-                 BorderThickness="1" CornerRadius="6" Padding="9,0">
+                 BorderThickness="2" CornerRadius="6" Padding="9,0">
           <DockPanel>
            <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource AppTextSecondary}"
-                 StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                 StrokeThickness="2" VerticalAlignment="Center" Margin="8,0,0,0"/>
            <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
           </DockPanel>
          </Border>
@@ -388,7 +354,7 @@
    </Border.Style>
    <TextBlock x:Name="Status" Style="{StaticResource LibraryMeta}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MinHeight="18" AutomationProperties.LiveSetting="Polite"/>
   </Border>
-  <Border x:Name="SaveNotice" Grid.RowSpan="4" Panel.ZIndex="1" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="680" Margin="24,4,24,0" Padding="16,12" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppSuccess}" BorderThickness="1" CornerRadius="6">
+  <Border x:Name="SaveNotice" Grid.RowSpan="4" Panel.ZIndex="1" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="680" Margin="24,4,24,0" Padding="16,12" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppSuccess}" BorderThickness="2" CornerRadius="6">
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Grid Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False">
      <Grid x:Name="SaveNoticeSpinner" Visibility="Collapsed">
@@ -476,7 +442,7 @@
    </Grid>
   </Border>
   <Popup x:Name="CopyToast" Placement="Top" StaysOpen="True" AllowsTransparency="True" Focusable="False" IsHitTestVisible="False" HorizontalOffset="8" VerticalOffset="-6" PopupAnimation="None">
-   <Border x:Name="CopyToastBorder" Padding="12,8" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppAccent}" BorderThickness="1" CornerRadius="5" MaxWidth="360">
+   <Border x:Name="CopyToastBorder" Padding="12,8" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppAccent}" BorderThickness="2" CornerRadius="5" MaxWidth="360">
     <TextBlock x:Name="CopyToastText" Foreground="{DynamicResource AppAccent}" FontSize="13" FontWeight="Normal" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
    </Border>
   </Popup>

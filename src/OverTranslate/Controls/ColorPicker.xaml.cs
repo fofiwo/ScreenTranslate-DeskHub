@@ -320,10 +320,10 @@ public partial class ColorPicker : UserControl
 
     private void PlaceThumbs()
     {
-        Canvas.SetLeft(SquareThumb, _draft.Saturation * SquareArea.ActualWidth - SquareThumb.Width / 2);
-        Canvas.SetTop(SquareThumb, (1 - _draft.Value) * SquareArea.ActualHeight - SquareThumb.Height / 2);
-        Canvas.SetLeft(HueThumb, _draft.Hue / 360 * HueArea.ActualWidth - HueThumb.Width / 2);
-        Canvas.SetTop(HueThumb, (HueArea.ActualHeight - HueThumb.Height) / 2);
+        Canvas.SetLeft(SquareThumbHost, _draft.Saturation * SquareArea.ActualWidth - SquareThumbHost.Width / 2);
+        Canvas.SetTop(SquareThumbHost, (1 - _draft.Value) * SquareArea.ActualHeight - SquareThumbHost.Height / 2);
+        Canvas.SetLeft(HueThumbHost, _draft.Hue / 360 * HueArea.ActualWidth - HueThumbHost.Width / 2);
+        Canvas.SetTop(HueThumbHost, (HueArea.ActualHeight - HueThumbHost.Height) / 2);
     }
 
     private static SolidColorBrush Frozen(Color color)

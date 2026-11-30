@@ -52,7 +52,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border BorderBrush="{DynamicResource AppAccent}" BorderThickness="2" CornerRadius="8" Margin="-3"/>
+                    <Border BorderBrush="{DynamicResource AppInputFocusBorder}" BorderThickness="2" CornerRadius="8" Margin="-3"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -110,7 +110,7 @@
         <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
         <Setter Property="Background" Value="{DynamicResource AppCardBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderThickness" Value="2"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -119,14 +119,12 @@
                         <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="8">
                             <ContentPresenter/>
                         </Border>
-                        <Border x:Name="SelectionMark" Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0" Background="Transparent"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="{DynamicResource AppListHoverBg}"/><Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AppInputBorder}"/></Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppListSelectedBg}"/>
-                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AppAccent}"/>
-                            <Setter TargetName="SelectionMark" Property="Background" Value="{DynamicResource AppAccent}"/>
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AppInputFocusBorder}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -138,13 +136,72 @@
    <Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/><Setter Property="Padding" Value="18,10"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
     <Grid Background="Transparent">
-     <Border x:Name="Surface" CornerRadius="8" Margin="0,0,6,0" TextElement.FontSize="14" TextElement.Foreground="{DynamicResource AppTextSecondary}" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/></Border>
+     <Border x:Name="Surface" CornerRadius="8" Margin="0,0,6,0" TextElement.FontSize="14" TextElement.Foreground="{DynamicResource AppTextPrimary}" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="2" Padding="{TemplateBinding Padding}"><ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/></Border>
     </Grid>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/></Trigger>
-     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppListSelectedBg}"/><Setter TargetName="Surface" Property="TextElement.Foreground" Value="{DynamicResource AppAccent}"/><Setter TargetName="Surface" Property="TextElement.FontWeight" Value="SemiBold"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppAccentSubtle}"/><Setter TargetName="Surface" Property="TextElement.FontWeight" Value="SemiBold"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+    <Style x:Key="ProductBrandBadge" TargetType="Border">
+        <Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/>
+        <Setter Property="Background" Value="{DynamicResource ProductRose}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ProductInk}"/>
+        <Setter Property="BorderThickness" Value="2"/><Setter Property="CornerRadius" Value="7"/>
+    </Style>
+    <DataTemplate x:Key="ProductRetroMonitor">
+        <Canvas Width="238" Height="156" IsHitTestVisible="False">
+            <Rectangle Canvas.Left="38" Canvas.Top="37" Width="155" Height="106" RadiusX="16" RadiusY="16"
+                       Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductSky}"
+                       RenderTransformOrigin=".5,.5">
+                <Rectangle.RenderTransform><RotateTransform Angle="-13"/></Rectangle.RenderTransform>
+            </Rectangle>
+            <Ellipse Canvas.Left="11" Canvas.Top="23" Width="28" Height="17" Stroke="{DynamicResource ProductInk}" StrokeThickness="2"
+                     Fill="{DynamicResource ProductRose}" RenderTransformOrigin=".5,.5">
+                <Ellipse.RenderTransform><RotateTransform Angle="-22"/></Ellipse.RenderTransform>
+            </Ellipse>
+            <UniformGrid Canvas.Left="15" Canvas.Top="129" Rows="2" Columns="4" Width="35" Height="17">
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                <Ellipse Width="5" Height="5" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+            </UniformGrid>
+            <Border Canvas.Left="51" Canvas.Top="15" Width="163" Height="112" Background="{DynamicResource ProductBlush}"
+                    BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="18" Padding="10"
+                    RenderTransformOrigin=".5,.5">
+                <Border.RenderTransform><RotateTransform Angle="8"/></Border.RenderTransform>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/></Grid.ColumnDefinitions>
+                    <Border Background="{DynamicResource ProductPaper}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="12">
+                        <Grid>
+                            <Path Data="M 0,10 L 0,3 Q 0,0 3,0 L 10,0" Stroke="{DynamicResource ProductInk}" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"/>
+                            <Path Data="M 0,10 L 7,10 Q 10,10 10,7 L 10,0" Stroke="{DynamicResource ProductInk}" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="7"/>
+                            <TextBlock Text="{Binding}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource ProductNavy}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Ellipse Width="14" Height="14" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductMint}" Margin="0,0,0,5"/>
+                        <Ellipse Width="8" Height="8" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}" Margin="0,0,0,4"/>
+                        <Ellipse Width="8" Height="8" Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductYellow}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid Width="47" Height="47" Canvas.Left="188" Canvas.Top="105" RenderTransformOrigin=".5,.5">
+                <Grid.RenderTransform><RotateTransform Angle="10"/></Grid.RenderTransform>
+                <Ellipse Stroke="{DynamicResource ProductInk}" StrokeThickness="2" Fill="{DynamicResource ProductMint}"/>
+                <Path Data="M 3,0 L 3,3 M 15,0 L 15,3 M 3,8 Q 9,17 15,8"
+                      Stroke="{DynamicResource ProductInk}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+        </Canvas>
+    </DataTemplate>
 </ResourceDictionary>

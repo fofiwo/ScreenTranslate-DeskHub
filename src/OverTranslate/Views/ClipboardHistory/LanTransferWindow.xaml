@@ -84,7 +84,7 @@
    <Button Grid.Column="2" Content="保存" Style="{StaticResource ProductSecondaryButton}" Click="SaveFolder_Click" Margin="8,0,0,0"/>
   </Grid>
   <Border x:Name="DropArea" AllowDrop="True" DragOver="Files_DragOver" Drop="Files_Drop" Background="{DynamicResource AppAccentSubtle}"
-   BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,16,0,0">
+   BorderBrush="{DynamicResource AppBorder}" BorderThickness="2" CornerRadius="8" Padding="20" Margin="0,16,0,0">
    <StackPanel HorizontalAlignment="Center"><TextBlock Text="拖入文件或文件夹，发送到已配对电脑" FontSize="16" FontWeight="SemiBold" TextAlignment="Center"/>
     <TextBlock Text="也可在剪贴板直接拖入；对方确认后选择保存目录。" Margin="0,8,0,12" Foreground="{DynamicResource AppTextSecondary}" TextAlignment="Center"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">

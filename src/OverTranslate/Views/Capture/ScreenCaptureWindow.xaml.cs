@@ -431,7 +431,7 @@ public partial class ScreenCaptureWindow : Window
             _snipSizeBadge.Visibility = Visibility.Collapsed;
     }
 
-    // The tint and the edge are two elements — see the XAML — and are always given the same box.
+    // The backing and the black outline share the same selection bounds.
     private void PlaceFrame(Rect r)
     {
         PlacePart(SelectionFill, r);

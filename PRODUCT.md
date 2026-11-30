@@ -35,7 +35,7 @@ Windows 桌面工具集：屏幕翻译、剪贴板历史、提示词与模型资
 
 ## Brand Commitments
 
-ScreenTranslate。莱茵蓝表达操作，浅暖黄突出框选任务，浅灰窗口底与白色内容区建立层次；借鉴 Microsoft Fluent 的分层、留白与状态反馈，保留原生桌面交互。
+ScreenTranslate 采用新孟菲斯 Y2K 扁平风格。纯白工作区、深藏青窗口标题栏、统一黑色描边与柔化撞色区分操作、选择和反馈，保留 WPF 原生桌面交互。
 
 ## Evidence on Hand
 

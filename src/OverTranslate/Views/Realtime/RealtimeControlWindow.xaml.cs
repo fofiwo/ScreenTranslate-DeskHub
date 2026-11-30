@@ -1005,7 +1005,7 @@ public partial class RealtimeControlWindow : Window
             System.Windows.Shapes.Shape.FillProperty,
             failed
                 ? "AppError"
-                : _isPaused ? "AppTextSecondary" : "AppAccent");
+                : _isPaused ? "AppTextSecondary" : "AppSuccess");
 
     private void ApplyPauseButton()
     {

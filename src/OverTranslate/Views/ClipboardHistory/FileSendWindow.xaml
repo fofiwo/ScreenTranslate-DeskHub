@@ -14,17 +14,19 @@
    </ComboBox>
    <TextBlock x:Name="ConnectionHint" TextWrapping="Wrap" Margin="0,6,0,12" Foreground="{DynamicResource AppTextSecondary}"/>
   </StackPanel>
-  <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+  <WrapPanel Grid.Row="1" Margin="0,0,0,12">
    <Button Content="添加文件" Style="{StaticResource ProductSecondaryButton}" Click="AddFiles_Click"/>
    <Button Content="添加文件夹" Style="{StaticResource ProductSecondaryButton}" Click="AddFolder_Click" Margin="8,0,0,0"/>
    <Button Content="清空" ToolTip="清空待发送项目" Style="{StaticResource ProductLink}" Click="Clear_Click" Margin="8,0,0,0"/>
   </WrapPanel>
-  <ListBox x:Name="SourceList" Grid.Row="2" Background="{DynamicResource AppHeaderBg}" Foreground="{DynamicResource AppTextPrimary}" BorderThickness="0" ItemContainerStyle="{StaticResource ProductListItem}" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="待发送项目">
+  <Border Grid.Row="2" Background="{DynamicResource AppHeaderBg}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="12" Padding="5">
+  <ListBox x:Name="SourceList" Background="Transparent" Foreground="{DynamicResource AppTextPrimary}" BorderThickness="0" ItemContainerStyle="{StaticResource ProductListItem}" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="待发送项目">
    <ListBox.ItemTemplate><DataTemplate><DockPanel>
     <Button Content="移除" DockPanel.Dock="Right" Style="{StaticResource ProductLink}" Click="Remove_Click" Margin="8,0,0,0" VerticalAlignment="Top" AutomationProperties.Name="从待发送列表移除" ToolTip="仅移出待发送列表，保留源文件"/>
     <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
    </DockPanel></DataTemplate></ListBox.ItemTemplate>
   </ListBox>
+  </Border>
   <StackPanel Grid.Row="3" Margin="0,12,0,0">
    <TextBlock x:Name="SelectionHint" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource AppTextSecondary}"/>
    <DockPanel><Button Content="设备与同步…" DockPanel.Dock="Left" HorizontalAlignment="Left" Style="{StaticResource ProductSecondaryButton}" Click="Setup_Click"/>

@@ -13,7 +13,7 @@
 
         <!-- Semi-transparent dim layer, with a hole cut for the selection from the first pixel of
              the drag onwards: what the user is framing is the one thing on screen they need to see
-             clearly, and the frame's own fill is deliberately light enough not to tint it. -->
+             clearly, with a flat white band behind the black outline. -->
         <Path x:Name="DimPath" Fill="#80000000"/>
 
         <!-- Absolute-positioned canvas for selection rect -->
@@ -30,13 +30,14 @@
                     </Setter>
                 </Style>
             </Canvas.Resources>
-            <!-- The tint over the framed content, light enough to read as a wash rather than as a
-                 filter — the whole point of cutting the dim away here is that this area is legible. -->
+            <!-- White contrast backing for dark desktop content. -->
             <Rectangle x:Name="SelectionFill"
                        RadiusX="3"
                        RadiusY="3"
                        Visibility="Collapsed"
-                       Fill="#1C99C8F0"/>
+                       Stroke="{DynamicResource ProductPaper}"
+                       StrokeThickness="6"
+                       Fill="Transparent"/>
 
             <!-- Where the 標記 marks are shown. They belong to the overlay, which owns and draws
                  them; they are hung here because this window is opaque and that one is not. A
@@ -45,25 +46,14 @@
                  measured 2.38ms each time against 0.035ms here, and was what an eraser dropping
                  frames was made of.
 
-                 Above the tint and below the frame. Under the tint the marks came out washed out on
-                 screen while the saved picture — which has no selection furniture in it at all —
-                 showed them at full strength, so what the user was aiming with and what they got
-                 were two different colours. -->
+                 The marks remain separate from the selection chrome and saved pixels. -->
 
-            <!-- Same frame the realtime edit layer draws: a solid edge with a shadow under it, so it
-                 stays legible over a bright screenshot as well as a dark one. Carries no fill of its
-                 own, deliberately — an Effect shadows whatever silhouette its element has, and a
-                 translucent fill here would lay a soft grey wash back over the content the hole in
-                 the dim layer just uncovered. -->
             <Rectangle x:Name="SelectionRect"
-                       Stroke="#E61E90D5"
+                       Stroke="{DynamicResource ProductInk}"
                        StrokeThickness="2"
                        RadiusX="3"
                        RadiusY="3"
                        Visibility="Collapsed">
-                <Rectangle.Effect>
-                    <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.45" Color="Black"/>
-                </Rectangle.Effect>
             </Rectangle>
 
             <!-- Drag the middle to move the whole selection, as on the realtime edit layer. A
@@ -107,7 +97,7 @@
                 <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
                         <Border Background="White"
-                                BorderBrush="#CC1E90D5"
+                                BorderBrush="{DynamicResource ProductInk}"
                                 BorderThickness="2"
                                 CornerRadius="7"/>
                     </ControlTemplate>
@@ -122,7 +112,7 @@
                 <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
                         <Border Background="White"
-                                BorderBrush="#CC1E90D5"
+                                BorderBrush="{DynamicResource ProductInk}"
                                 BorderThickness="2"
                                 CornerRadius="7"/>
                     </ControlTemplate>
@@ -137,7 +127,7 @@
                 <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
                         <Border Background="White"
-                                BorderBrush="#CC1E90D5"
+                                BorderBrush="{DynamicResource ProductInk}"
                                 BorderThickness="2"
                                 CornerRadius="7"/>
                     </ControlTemplate>
@@ -152,7 +142,7 @@
                 <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
                         <Border Background="White"
-                                BorderBrush="#CC1E90D5"
+                                BorderBrush="{DynamicResource ProductInk}"
                                 BorderThickness="2"
                                 CornerRadius="7"/>
                     </ControlTemplate>
@@ -181,7 +171,7 @@
                 <DataTemplate>
                     <Border Background="{DynamicResource AppCardBg}"
                             BorderBrush="{DynamicResource AppBorder}"
-                            BorderThickness="1"
+                            BorderThickness="2"
                             CornerRadius="14"
                             Padding="8,8,18,8">
                         <!-- This window spans every monitor and so renders at one DPI; without this
@@ -193,10 +183,6 @@
                         <!-- Deeper than the app's usual card shadow on purpose: this one floats over
                              the user's frozen desktop, which is busy and unpredictable, so it needs
                              more separation than a card on a known background would. -->
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="32" ShadowDepth="2" Direction="270"
-                                              Opacity="0.28" Color="#000000"/>
-                        </Border.Effect>
 
                         <!-- No reveal animation, deliberately: the toolbar, the processing card and
                              the toolbar's notice all appear instantly, and one element easing itself in reads
@@ -240,7 +226,7 @@
                                          rather than as prose. -->
                                     <Border Background="{DynamicResource AppButtonBg}"
                                             BorderBrush="{DynamicResource AppButtonBorder}"
-                                            BorderThickness="1"
+                                            BorderThickness="2"
                                             CornerRadius="4"
                                             Padding="6,1"
                                             Margin="5,0"

@@ -214,7 +214,6 @@ internal partial class RealtimeLanguageMenu : Window
         int chromeLeft = ChromeLeft(_anchor.Left, Physical(TextAlignmentOffset), chromeWidth, _screen);
 
         // Cast upwards when the menu opens upwards, so the shadow falls on the side away from the bar.
-        Shadow.Direction = opensUp ? 90 : 270;
 
         ScreenGeometry.MoveToPhysical(this, chromeLeft - Physical(margin.Left), chromeTop - Physical(margin.Top));
 
@@ -293,6 +292,8 @@ internal partial class RealtimeLanguageMenu : Window
         var content = new DockPanel { LastChildFill = true };
         if (entry.IsSelected)
         {
+            row.SetResourceReference(Button.BackgroundProperty, "AppListSelectedBg");
+            row.SetResourceReference(Button.BorderBrushProperty, "AppBorder");
             row.SetResourceReference(ForegroundProperty, "AppAccent");
             System.Windows.Automation.AutomationProperties.SetItemStatus(row, "✓");
 

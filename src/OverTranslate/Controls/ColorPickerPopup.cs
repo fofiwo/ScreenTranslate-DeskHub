@@ -4,7 +4,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using Color = System.Windows.Media.Color;
 using Control = System.Windows.Controls.Control;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -44,14 +43,13 @@ public sealed class ColorPickerPopup : Popup
 
         _panel = new Border
         {
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14),
             Focusable = true,
             FocusVisualStyle = null,
             RenderTransformOrigin = new System.Windows.Point(1, 0),
             RenderTransform = new ScaleTransform(),
-            Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.28 },
             Child = _picker,
         };
         _panel.SetResourceReference(Border.BackgroundProperty, "AppSurfaceBg");
@@ -60,7 +58,7 @@ public sealed class ColorPickerPopup : Popup
         // ColorPicker) and closing then has nothing typed left to apply.
         _panel.KeyDown += Panel_KeyDown;
 
-        // The padding is room for the shadow inside the popup's own window.
+        // The popup offsets and its padding keep the panel aligned with the anchor.
         _frame = new Border { Padding = new Thickness(14, 4, 14, 18), Child = _panel };
         Child = _frame;
 

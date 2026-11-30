@@ -55,7 +55,10 @@ public sealed partial class ScreenTranslateShellTests
                     clipboard.Width = minimum ? 460 : 560;
                     clipboard.Height = minimum ? 400 : 700;
                     clipboard.UpdateLayout();
-                    VerifyListSurfaces((ListBox)clipboard.FindName("HistoryList"));
+                    var historyList = (ListBox)clipboard.FindName("HistoryList");
+                    if (theme == "Light")
+                        Assert.Equal(Colors.White, ((SolidColorBrush)historyList.Background).Color);
+                    VerifyListSurfaces(historyList);
                     Render(clipboard, $"colors-{theme}-clipboard-{minimum}", (int)clipboard.Width, (int)clipboard.Height);
                 }
             }
@@ -78,7 +81,10 @@ public sealed partial class ScreenTranslateShellTests
         else
         {
             Assert.Equal(255, normal.A);
-            Assert.True(Contrast(normal, ((SolidColorBrush)list.Background).Color) >= 1.08, "Rows must separate from the list tray.");
+            var tray = ((SolidColorBrush)list.Background).Color;
+            var border = ((SolidColorBrush)Surface(row).BorderBrush).Color;
+            Assert.True(Contrast(normal, tray) >= 1.08 || Contrast(border, tray) >= 3,
+                "Rows must separate from the list tray by fill or outline.");
         }
         Assert.True(Contrast(normal, chosen) >= 1.12, "Selected rows must remain distinguishable from ordinary rows without focus.");
         foreach (var item in new[] { row, selected })

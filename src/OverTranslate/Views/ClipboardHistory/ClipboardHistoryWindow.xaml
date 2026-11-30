@@ -34,7 +34,7 @@
    <Setter Property="Background" Value="{DynamicResource AppCardBg}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
    <Setter Property="MinWidth" Value="292"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
-    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="5">
+    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="10" Padding="5">
      <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
     </Border>
    </ControlTemplate></Setter.Value></Setter>
@@ -78,9 +78,9 @@
    <Style.Triggers><DataTrigger Binding="{Binding Record.IsPinned}" Value="True"><Setter Property="BorderThickness" Value="1"/></DataTrigger></Style.Triggers>
   </Style>
  </Window.Resources>
- <Border Background="{DynamicResource AppWindowBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" CornerRadius="12" Padding="12,8,12,12">
+ <Border Background="{DynamicResource AppWindowBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="2" CornerRadius="12" Padding="12,8,12,12">
   <Grid>
-   <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="Auto"/><RowDefinition Height="44"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto" MinHeight="44"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <Grid MouseLeftButtonDown="Header_Drag"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="剪贴板" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="RecordingHint" Text="剪贴板历史" FontSize="11" Foreground="{DynamicResource AppTextSecondary}" Margin="10,3,0,0"/></StackPanel>
     <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -103,8 +103,8 @@
      <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="Hide_Click" ToolTip="收起（Esc）" AutomationProperties.Name="收起剪贴板"/>
     </StackPanel>
    </Grid>
-   <Border x:Name="SearchPanel" Grid.Row="1" Height="42" Background="{DynamicResource AppInputBg}" BorderThickness="1" CornerRadius="10" Margin="0,3,0,3" Padding="10,0">
-    <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{DynamicResource AppInputBorder}"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AppInputFocusBorder}"/></Trigger></Style.Triggers></Style></Border.Style>
+   <Border x:Name="SearchPanel" Grid.Row="1" Height="42" BorderThickness="2" CornerRadius="10" Margin="0,3,0,3" Padding="10,0">
+    <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource AppInputBg}"/><Setter Property="BorderBrush" Value="{DynamicResource AppInputBorder}"/><Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="{DynamicResource AppInfoBg}"/><Setter Property="BorderBrush" Value="{DynamicResource AppInputFocusBorder}"/></Trigger></Style.Triggers></Style></Border.Style>
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
      <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource AppTextSecondary}" VerticalAlignment="Center"/>
      <TextBox x:Name="SearchBox" Grid.Column="1" TextChanged="Filter_Changed" Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center" FontSize="13" Foreground="{DynamicResource AppTextPrimary}" AutomationProperties.Name="搜索剪贴板"/>
@@ -116,11 +116,12 @@
     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="剪贴板分类">
     <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
-     <Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,3,4,3"/><Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
-     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Tab" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+     <Setter Property="MinWidth" Value="44"/><Setter Property="MinHeight" Value="36"/>
+     <Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,3,3,3"/><Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
+     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Tab" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="{DynamicResource AppListHoverBg}"/></Trigger>
-       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="{DynamicResource AppAccent}"/><Setter Property="Foreground" Value="{DynamicResource AppAccentFg}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger></ControlTemplate.Triggers>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="{DynamicResource AppAccentSubtle}"/><Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger></ControlTemplate.Triggers>
      </ControlTemplate></Setter.Value></Setter>
     </Style></ListBox.ItemContainerStyle>
     <ListBoxItem Content="全部"/><ListBoxItem Content="文本"/><ListBoxItem Content="图片"/><ListBoxItem Content="链接"/><ListBoxItem Content="文件"/><ListBoxItem Content="代码"/><ListBoxItem Content="富文本"/>
@@ -168,7 +169,7 @@
         </WrapPanel>
         <Button x:Name="ClearSendSourcesButton" Grid.Column="1" Content="清空" Style="{StaticResource ProductLink}" Click="ClearSendSources_Click" ToolTip="清空待发送列表，保留源文件"/>
        </Grid>
-       <Border x:Name="SendDropZone" Grid.Row="4" MinHeight="136" ToolTip="保留文件夹结构与空文件夹" BorderThickness="1" CornerRadius="8">
+       <Border x:Name="SendDropZone" Grid.Row="4" MinHeight="136" ToolTip="保留文件夹结构与空文件夹" BorderThickness="2" CornerRadius="8">
         <Border.Style><Style TargetType="Border">
          <Setter Property="Background" Value="{DynamicResource AppInputBg}"/>
          <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
@@ -236,7 +237,7 @@
      </StackPanel>
     </Grid>
    <Grid x:Name="HistoryPanel" Grid.Row="4">
-    <ListBox x:Name="HistoryList" IsEnabled="False" Background="{DynamicResource AppListBg}" BorderThickness="0" Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+    <ListBox x:Name="HistoryList" IsEnabled="False" Background="{DynamicResource AppSurfaceBg}" BorderThickness="0" Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
      ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
      ScrollViewer.ScrollChanged="History_ScrollChanged" PreviewMouseLeftButtonDown="History_MouseDown" PreviewMouseMove="History_MouseMove"
      PreviewMouseLeftButtonUp="History_Click" AutomationProperties.Name="剪贴板历史记录">
@@ -263,11 +264,11 @@
          <TextBlock Text="{Binding TimeLabel}" ToolTip="{Binding Record.ExactTime}" VerticalAlignment="Center" FontSize="10" Foreground="{DynamicResource AppTextSecondary}" Margin="6,0,0,0"/>
         </StackPanel>
        </Grid>
-       <Border Background="{DynamicResource AppAccentSubtle}" CornerRadius="6" Padding="8,5" Margin="0,0,0,5" HorizontalAlignment="Left" ToolTip="{Binding FilePaths}">
+       <Border Background="{DynamicResource AppAccentSubtle}" CornerRadius="6" MinHeight="32" Padding="8,5" Margin="0,0,0,5" HorizontalAlignment="Left" ToolTip="{Binding FilePaths}">
         <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/>
          <Style.Triggers><DataTrigger Binding="{Binding HasFolders}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
         </Style></Border.Style>
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
          <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AppAccent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
          <TextBlock Text="{Binding FolderLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccent}" VerticalAlignment="Center"/>
         </StackPanel>
@@ -276,10 +277,19 @@
         TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" LineHeight="18"
         MouseEnter="HoverTarget_Enter" MouseLeave="HoverArea_Leave"/>
        <Image Source="{Binding Thumbnail}" Stretch="Uniform" MaxHeight="65" MaxWidth="340" HorizontalAlignment="Left"
-        ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="60000" AutomationProperties.Name="图片缩略图，悬停放大查看">
+        ToolTipOpening="ImagePreview_Opening" ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="60000"
+        AutomationProperties.Name="图片缩略图，悬停放大查看">
         <Image.ToolTip>
-         <ToolTip Placement="Mouse" Opened="ImagePreview_Opened" Closed="ImagePreview_Closed" Padding="8"
-          Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}" HasDropShadow="True">
+         <ToolTip Placement="Custom" Opened="ImagePreview_Opened" Closed="ImagePreview_Closed" Padding="6" BorderThickness="1"
+          Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}" HasDropShadow="False" MaxWidth="Infinity">
+          <ToolTip.Template>
+           <ControlTemplate TargetType="ToolTip">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+             BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="8">
+             <ContentPresenter/>
+            </Border>
+           </ControlTemplate>
+          </ToolTip.Template>
           <Image Stretch="Uniform" MaxWidth="1280" MaxHeight="960"/>
          </ToolTip>
         </Image.ToolTip>
@@ -305,7 +315,7 @@
    </Grid>
    <Popup x:Name="HoverPreview" Placement="Bottom" StaysOpen="True" AllowsTransparency="True" Focusable="False">
     <Border x:Name="HoverPreviewSurface" Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}"
-     BorderThickness="1" CornerRadius="8" Padding="10" MouseLeave="HoverArea_Leave">
+     BorderThickness="2" CornerRadius="8" Padding="10" MouseLeave="HoverArea_Leave">
      <ScrollViewer x:Name="HoverPreviewScroll" MaxHeight="320" VerticalScrollBarVisibility="Auto"
       HorizontalScrollBarVisibility="Disabled" Focusable="False" AutomationProperties.Name="剪贴板悬停全文预览">
       <StackPanel>
@@ -317,7 +327,7 @@
      </ScrollViewer>
     </Border>
    </Popup>
-   <Border x:Name="PreviewPanel" Grid.Row="1" Grid.RowSpan="5" Visibility="Collapsed" Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" CornerRadius="10" Padding="14">
+   <Border x:Name="PreviewPanel" Grid.Row="1" Grid.RowSpan="5" Visibility="Collapsed" Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="2" CornerRadius="10" Padding="14">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="ClosePreview_Click" ToolTip="返回列表" AutomationProperties.Name="返回列表"/>
        <StackPanel><TextBlock x:Name="DetailHint" Text="完整预览" VerticalAlignment="Center" FontWeight="SemiBold"/>

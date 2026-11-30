@@ -304,6 +304,10 @@ public partial class ScreenCaptureWindow
         var color = SnipColorAt(point);
         _snipColorPreview!.Background = new SolidColorBrush(color);
         _snipColorLabel!.Foreground = new SolidColorBrush(color);
+        // Keep the sampled color visible in the label with the higher-contrast flat backing.
+        var luminance = 0.2126 * color.ScR + 0.7152 * color.ScG + 0.0722 * color.ScB;
+        _snipColorHud!.Background = luminance >= 0.179
+            ? System.Windows.Media.Brushes.Black : System.Windows.Media.Brushes.White;
         var region = new Rect(0, 0, Math.Max(1, _snipCanvas!.ActualWidth), Math.Max(1, _snipCanvas.ActualHeight));
         if (_hasSelection) region.Intersect(_selectionWpfRect);
         if (region.IsEmpty || region.Width <= 0 || region.Height <= 0)
@@ -318,7 +322,8 @@ public partial class ScreenCaptureWindow
         var secondary = _snipCopyRgb ? hex : rgb;
         _snipColorLabel!.Text = $"{primary}\n{secondary}\nC 复制{(_snipCopyRgb ? "RGB" : "HEX")} · Shift切换";
         _snipColorLabel.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-        if (_snipColorLabel.DesiredSize.Width + _snipColorPreview.Width + _snipColorPreview.Margin.Left + _snipColorPreview.Margin.Right > region.Width - inset * 2)
+        var hudChrome = _snipColorHud.Padding.Left + _snipColorHud.Padding.Right + _snipColorHud.BorderThickness.Left + _snipColorHud.BorderThickness.Right;
+        if (_snipColorLabel.DesiredSize.Width + _snipColorPreview.Width + _snipColorPreview.Margin.Left + _snipColorPreview.Margin.Right + hudChrome > region.Width - inset * 2)
             _snipColorLabel.Text = $"{primary}\nC 复制";
         _snipColorHud!.MaxWidth = Math.Max(1, region.Width - inset * 2);
         _snipColorHud.MaxHeight = Math.Max(1, region.Height - inset * 2);
