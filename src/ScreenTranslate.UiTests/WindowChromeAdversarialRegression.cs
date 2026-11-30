@@ -156,7 +156,14 @@ public sealed partial class ScreenTranslateShellTests
         var header = Visuals<OverTranslate.Views.Controls.ToolWindowHeader>(window).Single(c => c.IsVisible);
         Assert.Equal(2, ChromeHit(window, header.PointToScreen(new Point(180, 20))));
         foreach (var button in Visuals<Button>(header).Where(b => b.IsVisible))
+        {
+            var outline = Assert.IsType<Border>(button.Template.FindName("Root", button));
+            var bounds = new Rect(outline.TranslatePoint(new Point(), header), outline.RenderSize);
+            Assert.InRange(bounds.Top, 3.5, 6);
+            Assert.InRange(header.ActualHeight - 2 - bounds.Bottom, 3.5, 6);
+            Assert.True(header.ActualWidth - bounds.Right >= 7.5);
             Assert.Equal(1, ChromeHit(window, button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2))));
+        }
         if (window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip)
             Assert.Equal(10, ChromeHit(window, window.PointToScreen(new Point(2, window.ActualHeight / 2))));
         else

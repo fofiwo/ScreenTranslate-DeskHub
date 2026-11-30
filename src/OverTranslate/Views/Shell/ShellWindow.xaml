@@ -119,11 +119,11 @@
         <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <Grid x:Name="WindowTitleBar" Grid.ColumnSpan="2" Background="{DynamicResource ProductNavy}">
             <Border BorderBrush="{DynamicResource ProductInk}" BorderThickness="0,0,0,2" IsHitTestVisible="False"/>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
-                <Button x:Name="SidebarToggleBtn" Style="{StaticResource WindowSidebarToggle}" Content="&#xE700;" WindowChrome.IsHitTestVisibleInChrome="True" Click="SidebarToggleBtn_Click"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,8,2">
+                <Button x:Name="SidebarToggleBtn" Style="{StaticResource WindowSidebarToggle}" Height="30" Content="&#xE700;" WindowChrome.IsHitTestVisibleInChrome="True" Click="SidebarToggleBtn_Click"/>
                 <TextBlock Text="ScreenTranslate" FontSize="13" FontWeight="Bold" Margin="12,0" Foreground="{DynamicResource ProductPaper}" VerticalAlignment="Center"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,2" WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button x:Name="MinimizeBtn" Style="{StaticResource WindowCaptionButton}" Content="&#xE921;" Click="MinimizeBtn_Click"/>
                 <Button x:Name="MaximizeBtn" Style="{StaticResource WindowCaptionButton}" Content="&#xE922;" Click="MaximizeBtn_Click"/>
                 <Button x:Name="CloseBtn" Style="{StaticResource WindowCloseButton}" Content="&#xE8BB;" Click="CloseBtn_Click"/>
@@ -276,8 +276,8 @@
             <settings:ServiceSettingsOverlay Grid.ColumnSpan="2" x:Name="ServiceSettings"/>
             <settings:DiagnosticNoteOverlay Grid.ColumnSpan="2" x:Name="DiagnosticNote"/>
         </Grid>
-        <Grid x:Name="QuickWindowControls" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="0,8,6,8">
-            <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="32"/><RowDefinition Height="32"/><RowDefinition/></Grid.RowDefinitions>
+        <Grid x:Name="QuickWindowControls" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="0,8,8,8">
+            <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition/></Grid.RowDefinitions>
             <Button x:Name="QuickShellClose" Style="{StaticResource WindowCloseButton}" Width="32" Height="32" Content="&#xE8BB;" Click="CloseBtn_Click" ToolTip="关闭" AutomationProperties.Name="关闭窗口"/>
             <Button x:Name="QuickSidebarToggle" Grid.Row="1" Style="{StaticResource WindowSidebarToggle}" Width="32" Height="32" Content="&#xE700;" Click="SidebarToggleBtn_Click"/>
             <Button x:Name="QuickSettingsButton" Grid.Row="2" Style="{StaticResource WindowSidebarToggle}" Width="32" Height="32" Content="&#xE713;" Click="SettingsButton_Click" ToolTip="设置：AI、翻译与应用选项" AutomationProperties.Name="打开设置"/>

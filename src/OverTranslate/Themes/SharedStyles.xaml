@@ -2438,20 +2438,15 @@
     <!-- ═══════════════════════════════════════════ -->
     <!--  WINDOW CAPTION BUTTONS                     -->
     <!-- ═══════════════════════════════════════════ -->
-    <!-- Windows' own geometry — 46x32, glyph-only, square, flush to the window's top-right corner —
-         because this strip is the one part of an application nobody wants redesigned. Only the
-         colours are the application's.
-
-         Square, unlike every other control here: these run to the window's edges, and a rounded
-         corner would leave a wedge of window background outside a button that the user still
-         expects to hit. -->
+    <!-- Center the 30-DIP buttons within the caption area. The template's horizontal insets
+         leave 4 DIP between neighboring outlines. -->
     <Style x:Key="WindowCaptionButton" TargetType="Button">
         <Setter Property="FontFamily"  Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
         <Setter Property="FontSize"    Value="10"/>
         <Setter Property="Foreground"  Value="{DynamicResource ProductNavy}"/>
         <Setter Property="Background"  Value="{DynamicResource ProductPaper}"/>
         <Setter Property="Width"       Value="38"/>
-        <Setter Property="Height"      Value="32"/>
+        <Setter Property="Height"      Value="30"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -2474,16 +2469,7 @@
         </Setter>
     </Style>
 
-    <!-- The rail's show/hide switch, at the caption strip's leading edge. Deliberately not one of
-         the caption buttons opposite it: those are the system's strip, square and flush to the
-         window's corner because that is what every window does with that corner. This one belongs
-         to the application, so it takes the application's shape — a 6-radius tile, inset from the
-         edge, sized to the 40 strip with room left around it.
-
-         Quieter than the caption glyphs until it is pointed at: it is a preference about the
-         window's layout, and one that sits beside the app's own name and icon. Hover brings it to
-         full strength, so the strip does not carry a control at full contrast that most sessions
-         never touch. -->
+    <!-- The rail toggle also serves as a square action in the shortcut window. -->
     <Style x:Key="WindowSidebarToggle" TargetType="Button">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
         <Setter Property="FontSize"   Value="14"/>

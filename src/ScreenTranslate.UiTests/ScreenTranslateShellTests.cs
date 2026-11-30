@@ -198,6 +198,11 @@ public sealed partial class ScreenTranslateShellTests
                     VerifySystemClipboardHistory();
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_UPDATE_ONLY") == "1")
+                {
+                    VerifyUpdateEntries();
+                    return;
+                }
                 Checkpoint("auxiliary dialogs start");
                 VerifyVisualLanguageAdversarial();
                 VerifyAuxiliarySurfaceDesign();
@@ -235,11 +240,6 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyShortcutRecording();
                     VerifyDeletedPromptEditorKeepsInput();
                     VerifyLanTransferSettings();
-                    return;
-                }
-                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_UPDATE_ONLY") == "1")
-                {
-                    VerifyUpdateEntries();
                     return;
                 }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_PIN_ONLY") == "1")

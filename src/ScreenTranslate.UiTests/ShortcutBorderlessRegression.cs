@@ -49,6 +49,11 @@ public sealed partial class ScreenTranslateShellTests
                 Render(window, $"shell-shortcut-{scale * 100:0}", 1100, 680, scale);
                 Assert.True(((FrameworkElement)window.Content).ActualWidth <= 1101);
                 AssertInside((FrameworkElement)window.Content, controls);
+                var actions = Visuals<System.Windows.Controls.Button>(controls);
+                Assert.Equal(3, actions.Count());
+                var bounds = actions.Select(action => new Rect(action.TranslatePoint(new Point(), controls), action.RenderSize)).ToArray();
+                Assert.InRange(bounds[1].Top - bounds[0].Bottom, 3, 5);
+                Assert.InRange(bounds[2].Top - bounds[1].Bottom, 3, 5);
             }
             // 合成 DPI 仅用于布局；恢复后再操作真实 HWND 的最小化/还原。
             Render(window, "shell-shortcut-light", 1100, 680);

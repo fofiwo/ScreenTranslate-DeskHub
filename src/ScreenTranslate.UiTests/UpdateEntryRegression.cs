@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using OverTranslate.Services;
 using OverTranslate.Services.Library;
 using OverTranslate.Views.Shell;
@@ -81,6 +82,8 @@ public sealed partial class ScreenTranslateShellTests
             PumpUntil(() => Application.Current.Windows.OfType<UpdateWindow>().Any(w => w.IsVisible));
             var update = Application.Current.Windows.OfType<UpdateWindow>().Single();
             Assert.Contains("9.9.9-test", ((TextBlock)update.FindName("LatestVersionText")).Text);
+            VerifyUpdateButtonSpacing(update);
+            VerifyUpdateProgressContrast(update);
             CheckAgain(button);
             Assert.Single(Application.Current.Windows.OfType<UpdateWindow>());
 
@@ -142,6 +145,69 @@ public sealed partial class ScreenTranslateShellTests
             state.SetValue(null, previous);
             pendingField.SetValue(null, previousPending);
             System.IO.Directory.Delete(packageRoot, true);
+        }
+    }
+
+    private static void VerifyUpdateButtonSpacing(UpdateWindow update)
+    {
+        update.UpdateLayout();
+        var root = Assert.IsType<Grid>(update.Content);
+        var minimize = CaptionOutline("MinimizeBtn");
+        var close = CaptionOutline("CloseBtn");
+
+        Assert.InRange(close.Top, 4, 8);
+        Assert.InRange(root.ActualWidth - close.Right, 7, 12);
+        Assert.InRange(close.Left - minimize.Right, 3, 6);
+        Assert.InRange(Math.Abs(close.Top - minimize.Top), 0, 1);
+
+        var refresh = Assert.IsType<Button>(update.FindName("RefreshButton"));
+        var heading = Assert.IsType<Border>(update.FindName("HeadingMark"));
+        Assert.InRange(Math.Abs(CenterY(refresh) - CenterY(heading)), 0, 1);
+
+        Rect CaptionOutline(string name)
+        {
+            var button = Assert.IsType<Button>(update.FindName(name));
+            var outline = Assert.IsType<Border>(button.Template.FindName("Root", button));
+            return new Rect(outline.TranslatePoint(new Point(), root), outline.RenderSize);
+        }
+
+        double CenterY(FrameworkElement element) =>
+            element.TranslatePoint(new Point(0, element.ActualHeight / 2), root).Y;
+    }
+
+    private static void VerifyUpdateProgressContrast(UpdateWindow update)
+    {
+        var card = (Border)update.FindName("ProgressCard");
+        var progress = (ProgressBar)update.FindName("DownloadProgress");
+        var darkTheme = new ResourceDictionary
+        {
+            Source = new Uri($"pack://application:,,,/{typeof(UpdateWindow).Assembly.GetName().Name};component/Themes/DarkTheme.xaml")
+        };
+
+        card.Visibility = Visibility.Visible;
+        progress.Value = 2;
+        try
+        {
+            AssertVisibleFill();
+            update.Resources.MergedDictionaries.Add(darkTheme);
+            AssertVisibleFill();
+        }
+        finally
+        {
+            update.Resources.MergedDictionaries.Remove(darkTheme);
+            progress.Value = 0;
+            card.Visibility = Visibility.Collapsed;
+        }
+
+        void AssertVisibleFill()
+        {
+            update.UpdateLayout();
+            var indicator = Assert.IsType<Border>(progress.Template.FindName("PART_Indicator", progress));
+            var fill = Assert.IsType<SolidColorBrush>(indicator.Background).Color;
+            var track = Assert.IsType<SolidColorBrush>(progress.Background).Color;
+            Assert.True(Contrast(fill, track) >= 3, $"The download fill {fill} blends into the track {track}.");
+            Assert.InRange(indicator.ActualWidth, progress.ActualWidth * 0.02 - 1, progress.ActualWidth * 0.02 + 1);
+            Assert.True(indicator.ActualWidth > 0);
         }
     }
 

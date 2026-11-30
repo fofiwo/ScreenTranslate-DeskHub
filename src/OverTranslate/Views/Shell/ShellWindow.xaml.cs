@@ -147,7 +147,7 @@ public partial class ShellWindow : Window
         WindowRoot.RowDefinitions[0].Height = new GridLength(quickAccess ? 0 : 40);
         System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight = quickAccess ? 0 : 40;
         QuickWindowControls.Visibility = quickAccess ? Visibility.Visible : Visibility.Collapsed;
-        QuickControlsColumn.Width = new GridLength(quickAccess ? 40 : 0);
+        QuickControlsColumn.Width = new GridLength(quickAccess ? 44 : 0);
     }
 
     private void QuickDrag_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
