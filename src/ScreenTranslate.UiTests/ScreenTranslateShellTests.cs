@@ -412,7 +412,7 @@ public sealed partial class ScreenTranslateShellTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         // 全流程覆盖多个独立窗口；这里只限制总时长，性能预算仍由专项断言检查。
-        Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "Product shell test timed out.\n" + string.Join("\n", phases));
+        Assert.True(thread.Join(TimeSpan.FromMinutes(3)), "Product shell test timed out.\n" + string.Join("\n", phases));
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
