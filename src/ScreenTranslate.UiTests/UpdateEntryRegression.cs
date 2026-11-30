@@ -195,6 +195,7 @@ public sealed partial class ScreenTranslateShellTests
         finally
         {
             update.Resources.MergedDictionaries.Remove(darkTheme);
+            progress.IsIndeterminate = false;
             progress.Value = 0;
             card.Visibility = Visibility.Collapsed;
         }
@@ -205,9 +206,21 @@ public sealed partial class ScreenTranslateShellTests
             var indicator = Assert.IsType<Border>(progress.Template.FindName("PART_Indicator", progress));
             var fill = Assert.IsType<SolidColorBrush>(indicator.Background).Color;
             var track = Assert.IsType<SolidColorBrush>(progress.Background).Color;
+            if (!SystemParameters.HighContrast)
+            {
+                Assert.Equal(Colors.White, track);
+                Assert.Equal(Color.FromRgb(0xE0, 0x74, 0x00), fill);
+            }
             Assert.True(Contrast(fill, track) >= 3, $"The download fill {fill} blends into the track {track}.");
             Assert.InRange(indicator.ActualWidth, progress.ActualWidth * 0.02 - 1, progress.ActualWidth * 0.02 + 1);
             Assert.True(indicator.ActualWidth > 0);
+
+            progress.IsIndeterminate = true;
+            update.UpdateLayout();
+            var glow = Assert.IsType<System.Windows.Shapes.Rectangle>(progress.Template.FindName("IndeterminateGlow", progress));
+            Assert.Equal(Visibility.Visible, glow.Visibility);
+            Assert.Equal(fill, Assert.IsType<SolidColorBrush>(glow.Fill).Color);
+            progress.IsIndeterminate = false;
         }
     }
 

@@ -239,7 +239,8 @@
                         <ProgressBar.Style>
                             <Style TargetType="ProgressBar" BasedOn="{StaticResource SlimProgressBar}">
                                 <Setter Property="Height" Value="10"/>
-                                <Setter Property="Background" Value="{DynamicResource AppCardBg}"/>
+                                <Setter Property="Background" Value="White"/>
+                                <Setter Property="Foreground" Value="#E07400"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/>
