@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using OverTranslate.Services;
 using OverTranslate.Services.Library;
 using OverTranslate.Views.Library;
 using Xunit;
@@ -181,14 +182,15 @@ public sealed partial class ScreenTranslateShellTests
                 timings.Add(timer.Elapsed.TotalMilliseconds);
                 AssertFixtureClipboard(text);
             }
-            using (var clipboardLock = new ExternalClipboardLock())
+            using (var clipboardLock = new NativeClipboardLock())
             {
                 var button = (System.Windows.Controls.Button)window.FindName("PromptCopyButton");
                 var timer = Stopwatch.StartNew();
                 button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                 Assert.True(timer.ElapsedMilliseconds < 150, "A locked OS clipboard must not block the UI thread.");
+                Assert.True(window.IsCopyPending);
                 Assert.NotEqual("已复制", button.Content);
-                // 由界面线程解除独立进程的占用，验证消息泵仍能执行。
+                // 通过界面消息泵解除另一 STA 线程持有的原生锁。
                 window.Dispatcher.BeginInvoke(() => clipboardLock.Release());
                 PumpUntil(() => !window.IsCopyPending);
                 Assert.False(window.IsVisible);
@@ -231,50 +233,44 @@ public sealed partial class ScreenTranslateShellTests
         Assert.Equal(expected, actual);
     }
 
-    private sealed class ExternalClipboardLock : IDisposable
+    private sealed class NativeClipboardLock : IDisposable
     {
-        private readonly EventWaitHandle _ready;
-        private readonly EventWaitHandle _release;
-        private readonly Process _process;
-        public ExternalClipboardLock()
+        private readonly HookThread _thread = new("Library clipboard lock fixture");
+        private bool _locked;
+
+        public NativeClipboardLock()
         {
-            var id = Guid.NewGuid().ToString("N");
-            var readyName = "Local\\ClipboardReady-" + id;
-            var releaseName = "Local\\ClipboardRelease-" + id;
-            _ready = new EventWaitHandle(false, EventResetMode.ManualReset, readyName);
-            _release = new EventWaitHandle(false, EventResetMode.ManualReset, releaseName);
-            var script = $$"""
-                $ErrorActionPreference = 'Stop'
-                Add-Type 'using System; using System.Runtime.InteropServices; public class ClipboardFixture { [DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr owner); [DllImport("user32.dll")] public static extern bool CloseClipboard(); }'
-                $ready = [Threading.EventWaitHandle]::OpenExisting('{{readyName}}')
-                $release = [Threading.EventWaitHandle]::OpenExisting('{{releaseName}}')
-                $timer = [Diagnostics.Stopwatch]::StartNew()
-                while (-not [ClipboardFixture]::OpenClipboard([IntPtr]::Zero)) {
-                    if ($timer.ElapsedMilliseconds -ge 3000) { exit 2 }
-                    Start-Sleep -Milliseconds 25
-                }
-                try { $ready.Set() | Out-Null; $release.WaitOne(6000) | Out-Null }
-                finally { [ClipboardFixture]::CloseClipboard() | Out-Null; $ready.Dispose(); $release.Dispose() }
-                """;
-            _process = Process.Start(new ProcessStartInfo("powershell.exe")
+            _thread.Start();
+            try
             {
-                Arguments = "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)),
-                UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
-                RedirectStandardError = true
-            })!;
-            if (!_ready.WaitOne(TimeSpan.FromSeconds(8)))
+                _thread.Invoke(() =>
+                {
+                    var timer = Stopwatch.StartNew();
+                    while (!(_locked = OpenClipboard(IntPtr.Zero)))
+                    {
+                        if (timer.Elapsed >= TimeSpan.FromSeconds(3))
+                            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),
+                                "Native clipboard fixture did not acquire the lock.");
+                        Thread.Sleep(25);
+                    }
+                });
+            }
+            catch
             {
-                var detail = _process.HasExited ? $"exit={_process.ExitCode}; {_process.StandardError.ReadToEnd()}" : "child still running";
                 Dispose();
-                throw new InvalidOperationException("External clipboard fixture did not acquire the lock: " + detail);
+                throw;
             }
         }
-        public void Release() => _release.Set();
-        public void Dispose()
+
+        public void Release() => _thread.Invoke(Close);
+        public void Dispose() => _thread.Stop(Close);
+
+        private void Close()
         {
-            _release.Set();
-            _process.WaitForExit(8000);
-            _process.Dispose(); _ready.Dispose(); _release.Dispose();
+            if (_locked) _locked = !CloseClipboard();
         }
+
+        [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr owner);
+        [DllImport("user32.dll")] private static extern bool CloseClipboard();
     }
 }
