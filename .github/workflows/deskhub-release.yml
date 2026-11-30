@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'docs/releases/after-v*.md'
       - 'build-screen-translate-installer.ps1'
       - '.github/workflows/deskhub-release.yml'
   workflow_dispatch:
@@ -25,6 +26,28 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Validate release notes against the latest stable release
+        shell: pwsh
+        run: |
+          $previousJson = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the latest stable DeskHub release' }
+          $previousRelease = $previousJson | ConvertFrom-Json
+          $previousTag = $previousRelease.tag_name
+          if ($previousTag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw 'Could not resolve the latest stable DeskHub release tag'
+          }
+          $notesFile = "docs/releases/after-$previousTag.md"
+          if (-not (Test-Path -LiteralPath $notesFile -PathType Leaf)) {
+            throw "Missing release notes: $notesFile. Review the changes since $previousTag and commit the notes before releasing."
+          }
+          $notes = Get-Content -LiteralPath $notesFile -Raw -Encoding utf8
+          $changes = ([string]$notes -split '(?m)^## ↓ ', 2)[0].Replace("`r", '').Trim()
+          if ($changes -notmatch '(?m)^-\s+\S') {
+            throw "Release notes must describe the changes in $notesFile"
+          }
+          $previousChanges = ([string]$previousRelease.body -split '(?m)^## ↓ ', 2)[0].Replace("`r", '').Trim()
+          if ($changes -ceq $previousChanges) { throw "Release notes repeat the changes from $previousTag" }
+          "DESKHUB_RELEASE_NOTES=$notesFile" >> $env:GITHUB_ENV
       - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '8.0.x'
@@ -55,20 +78,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = "v$env:RELEASE_VERSION"
-          $notes = @'
-          ScreenTranslate DeskHub 安装版，适用于 Windows x64。
-
-          - 截图取色文字随鼠标采样颜色同步变化，HEX、RGB 与快捷键分行展示。
-          - 快捷键唤出的主窗口和资料库采用紧凑无标题栏布局，保留关闭、拖动与缩放。
-          - 设备配对优先选择实际局域网地址，地址列表支持刷新并显示无可用地址的提示。
-          - 保留带校验的更新下载续传、按功能配置代理及跨版本升级。
-          - 安装包不包含开发者的用户数据；升级保留独立数据目录。
-
-          首次使用请下载 ScreenTranslate-win-Setup.exe。已有早期本地版需手动安装一次，之后可在应用内更新。
-          模型同步包含 API Key；仅与自己的可信设备配对。未签名安装包可能触发 Windows 发布者提示。
-          '@
-          $notes | Set-Content release-notes.md -Encoding utf8
-          gh release create $tag --draft --target '${{ github.sha }}' --title "ScreenTranslate DeskHub $env:RELEASE_VERSION" --notes-file release-notes.md
+          gh release create $tag --draft --target '${{ github.sha }}' --title "ScreenTranslate DeskHub $env:RELEASE_VERSION" --notes-file $env:DESKHUB_RELEASE_NOTES
           if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
           gh release upload $tag artifacts/releases/ScreenTranslate-win-Setup.exe artifacts/releases/ScreenTranslate-win-Setup.exe.sha256 "artifacts/releases/ScreenTranslate-$($env:RELEASE_VERSION)-full.nupkg" artifacts/releases/releases.win.json artifacts/releases/RELEASES
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed; draft remains unpublished' }

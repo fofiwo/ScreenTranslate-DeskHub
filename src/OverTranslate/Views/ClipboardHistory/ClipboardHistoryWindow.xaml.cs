@@ -188,7 +188,7 @@ public partial class ClipboardHistoryWindow : Window
     private bool _importing;
     private bool _rememberPlacement;
     private readonly bool _managePosition;
-    private System.Windows.Interop.HwndSource? _placementSource;
+    private System.Windows.Interop.HwndSource? _windowSource;
     internal bool WindowPinned { get; private set; }
     private bool KeepOpenOnDeactivate => WindowPinned || HasIncomingFiles || SyncTab.IsSelected;
     internal bool IsBusy => _busy;
@@ -216,9 +216,8 @@ public partial class ClipboardHistoryWindow : Window
         RefreshBehaviorSettings();
         SourceInitialized += (_, _) =>
         {
-            if (!_managePosition) return;
-            _placementSource = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
-            _placementSource?.AddHook(PlacementMessage);
+            _windowSource = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            _windowSource?.AddHook(WindowMessage);
         };
         Icon = AppIconService.CreateCompactIcon();
         _store.Changed += Store_Changed;
@@ -245,7 +244,7 @@ public partial class ClipboardHistoryWindow : Window
             _closed = true; CloseHoverPreview(); _lifetime.Cancel(); _timeTimer.Stop(); _store.Changed -= Store_Changed;
             ClipboardHistoryRuntime.StatusChanged -= Store_Changed;
             foreach (var card in IncomingRequestsPanel.Children.OfType<FileReceiveCard>()) card.Reject();
-            _placementSource?.RemoveHook(PlacementMessage); _placementSource = null;
+            _windowSource?.RemoveHook(WindowMessage); _windowSource = null;
             HistoryList.ItemsSource = null; PreviewImage.Source = null; PreviewText.Clear(); _lifetime.Dispose();
             _ = CleanupDragFilesAsync();
             if (ReferenceEquals(_current, this)) _current = null;
@@ -934,13 +933,31 @@ public partial class ClipboardHistoryWindow : Window
         Width = 560; Height = 700; _rememberPlacement = false; PositionWindow(useSaved: false);
     }
 
-    private IntPtr PlacementMessage(IntPtr hwnd, int message, IntPtr wparam, IntPtr lparam, ref bool handled)
+    private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wparam, IntPtr lparam, ref bool handled)
     {
         // 只在用户完成原生拖动／缩放后记忆；程序默认定位不会把鼠标屏幕永久固定成第一块屏幕。
-        if (message == 0x0232)
+        if (message == 0x0232 && _managePosition)
         {
             _rememberPlacement = true;
             Dispatcher.BeginInvoke(() => { if (!_closed) SavePlacement(); });
+        }
+        else if (message == 0x020A && IsVisible && HistoryList.IsVisible && HistoryList.IsEnabled
+            && !HistoryList.IsMouseOver && Mouse.Captured is null)
+        {
+            // 窗口出现在静止的鼠标下时，首条滚轮可能先于 WPF 的鼠标位置更新。
+            // 用消息自带的屏幕坐标命中列表，再交给原有 ScrollViewer 处理。
+            var coordinates = lparam.ToInt64();
+            var point = PointFromScreen(new Point(unchecked((short)coordinates), unchecked((short)(coordinates >> 16))));
+            if (VisualTreeHelper.HitTest(this, point)?.VisualHit is Visual hit
+                && (hit == HistoryList || hit.IsDescendantOf(HistoryList))
+                && FindScrollViewer(HistoryList) is { } scroll)
+            {
+                var delta = unchecked((short)(wparam.ToInt64() >> 16));
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+                { RoutedEvent = Mouse.MouseWheelEvent };
+                scroll.RaiseEvent(wheel);
+                handled = wheel.Handled;
+            }
         }
         return IntPtr.Zero;
     }

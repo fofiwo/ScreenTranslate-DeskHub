@@ -156,6 +156,23 @@ public sealed partial class ScreenTranslateShellTests
             Assert.Equal(offset, scroll.VerticalOffset);
             Assert.Equal(0, copies);
 
+            scroll.ScrollToTop();
+            PumpUntil(() => scroll.VerticalOffset == 0);
+            window.Dismiss();
+            PumpUntil(() => !window.IsMouseOver);
+            window.ToggleVisibility();
+            Assert.Equal(handle, NativePasteGetForeground());
+            // 鼠标一直停在列表区域。直接投递第一格滚轮，避免先处理移动消息。
+            // 标题栏处的滚轮消息不应被错误投递到列表。
+            var header = window.PointToScreen(new Point(20, 24));
+            var headerCoordinates = ((int)header.X & 0xffff) | (((int)header.Y & 0xffff) << 16);
+            SendMessage(handle, 0x020A, new IntPtr(-120 << 16), new IntPtr(headerCoordinates));
+            SendMessage(handle, 0x020A, new IntPtr(-120 << 16), new IntPtr(coordinates));
+            PumpUntil(() => scroll.VerticalOffset > 0);
+            Assert.Equal(offset, scroll.VerticalOffset);
+            Assert.Equal(selection, window.SelectedRecord!.Id);
+            Assert.Equal(0, copies);
+
             window.Dismiss();
             window.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
             window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
