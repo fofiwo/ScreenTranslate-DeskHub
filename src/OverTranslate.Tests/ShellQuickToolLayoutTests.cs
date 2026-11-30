@@ -44,7 +44,8 @@ public class ShellQuickToolLayoutTests
             Layout(root);
             var button = (Button)root.FindName(buttonName);
             var hotkey = (TextBlock)root.FindName(hotkeyName);
-            var label = Descendants<TextBlock>(button).Single(t => t != hotkey);
+            var content = Assert.IsType<Grid>(button.Content);
+            var label = Assert.Single(content.Children.OfType<TextBlock>(), text => text != hotkey);
             var originalLabel = label.Text;
             // 设置页直接使用 WPF Key 名称；这个较长组合也可正常录入。
             var longHotkey = Services.GlobalHotkey.ModifiersToString(7) + "+" + System.Windows.Input.Key.OemOpenBrackets;

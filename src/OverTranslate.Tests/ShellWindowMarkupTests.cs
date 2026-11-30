@@ -69,8 +69,9 @@ public class ShellWindowMarkupTests
         var panel = Row(row).Elements().Single();
         Assert.Equal("Grid", panel.Name.LocalName);
         var shortcut = panel.Descendants().Single(e => (string?)e.Attribute(X + "Name") == hotkey);
-        Assert.Equal("1", (string?)shortcut.Attribute("Grid.Column"));
         var label = panel.Elements().Single(e => (string?)e.Attribute("TextTrimming") is not null);
+        Assert.Equal("1", (string?)label.Attribute("Grid.Column"));
+        Assert.Equal("2", (string?)shortcut.Attribute("Grid.Column"));
         Assert.Equal("CharacterEllipsis", (string?)label.Attribute("TextTrimming"));
         var style = Window().Descendants().Single(e => (string?)e.Attribute(X + "Key") == "QuickToolHotkeyText");
         Assert.Contains(style.Elements(), e => (string?)e.Attribute("Property") == "ToolTip"
