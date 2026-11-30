@@ -9,11 +9,12 @@ internal sealed class LanBundle(string path) : IDisposable
     public string Path { get; } = path;
     public void Dispose() { if (File.Exists(Path)) File.Delete(Path); }
 
-    public static Task<LanBundle> CreateAsync(string[] paths, CancellationToken token) => Task.Run(async () =>
+    public static Task<LanBundle> CreateAsync(string[] paths, CancellationToken token, bool clipboardFiles = false) => Task.Run(async () =>
     {
         if (paths.Length is < 1 or > 100) throw new InvalidDataException("请选择 1–100 个文件或文件夹。");
         var temporary = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "screentranslate-" + Guid.NewGuid().ToString("N") + ".zip");
         var bundle = new LanBundle(temporary);
+        var maxBytes = clipboardFiles ? LanClipboardFiles.MaxBytes : LanProtocol.MaxFile;
         try
         {
             var entries = new List<(string Source, string Name, bool Folder)>();
@@ -28,6 +29,7 @@ internal sealed class LanBundle(string path) : IDisposable
                 var attributes = File.GetAttributes(source);
                 if ((attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("暂不支持符号链接或目录联接，请选择实际文件。");
                 var directory = (attributes & FileAttributes.Directory) != 0;
+                if (directory && clipboardFiles) throw new InvalidDataException("剪贴板同步只支持文件。");
                 entries.Add((source, name, directory));
                 if (directory)
                 {
@@ -36,7 +38,7 @@ internal sealed class LanBundle(string path) : IDisposable
                 else
                 {
                     total = checked(total + new FileInfo(source).Length);
-                    if (total > LanProtocol.MaxFile) throw new InvalidDataException("本批文件总大小超过 64 GB。");
+                    if (total > maxBytes) throw new InvalidDataException("本批文件总大小超过上限。");
                 }
             }
             foreach (var source in paths)
@@ -44,6 +46,7 @@ internal sealed class LanBundle(string path) : IDisposable
                 var full = System.IO.Path.GetFullPath(source).TrimEnd(System.IO.Path.DirectorySeparatorChar);
                 Add(full, System.IO.Path.GetFileName(full));
             }
+            long archiveBytes = 0;
             using (var archive = ZipFile.Open(temporary, ZipArchiveMode.Create))
                 foreach (var entry in entries)
                 {
@@ -52,9 +55,12 @@ internal sealed class LanBundle(string path) : IDisposable
                     if (entry.Folder) continue;
                     await using var input = new FileStream(entry.Source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
                     await using var output = zipped.Open();
+                    if (clipboardFiles && input.Length > maxBytes - archiveBytes)
+                        throw new InvalidDataException("剪贴板文件超过大小上限。");
+                    archiveBytes += input.Length;
                     await input.CopyToAsync(output, token).ConfigureAwait(false);
                 }
-            if (new FileInfo(temporary).Length > LanProtocol.MaxFile) throw new InvalidDataException("传输包超过 64 GB。");
+            if (new FileInfo(temporary).Length > maxBytes) throw new InvalidDataException("传输包超过大小上限。");
             return bundle;
         }
         catch { bundle.Dispose(); throw; }
@@ -69,7 +75,8 @@ internal sealed class LanBundle(string path) : IDisposable
         return parts;
     }
 
-    public static Task<string> ExtractAsync(string archivePath, string folder, string name, CancellationToken token) => Task.Run(async () =>
+    public static Task<string> ExtractAsync(string archivePath, string folder, string name, CancellationToken token,
+        LanClipboardFileTypes? clipboardTypes = null, Func<bool>? canPublish = null) => Task.Run(async () =>
     {
         folder = LanFiles.ValidateFolder(folder);
         LanFiles.ValidateName(name);
@@ -79,25 +86,36 @@ internal sealed class LanBundle(string path) : IDisposable
         try
         {
             using var archive = ZipFile.OpenRead(archivePath);
-            if (archive.Entries.Count is < 1 or > MaxEntries) throw new InvalidDataException("文件数量无效或超过上限。");
+            if (archive.Entries.Count < 1 || archive.Entries.Count > (clipboardTypes.HasValue ? LanClipboardFiles.MaxCount : MaxEntries)) throw new InvalidDataException("文件数量无效或超过上限。");
             long total = 0;
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long acceptedBytes = 0;
+            var accepted = new List<(ZipArchiveEntry Entry, string[] Parts)>();
             foreach (var entry in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
                 var parts = ValidateEntry(entry.FullName);
+                if (clipboardTypes.HasValue && (parts.Length != 1 || entry.FullName.EndsWith('/')))
+                    throw new InvalidDataException("剪贴板同步只支持平铺文件。");
                 if (!names.Add(string.Join('/', parts)) || ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000
                     || (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
                     throw new InvalidDataException("不接受重复路径或符号链接。");
                 total = checked(total + entry.Length);
-                if (total > LanProtocol.MaxFile) throw new InvalidDataException("解包大小超过 64 GB。");
+                if (total > (clipboardTypes.HasValue ? LanClipboardFiles.MaxBytes : LanProtocol.MaxFile))
+                    throw new InvalidDataException("解包大小超过上限。");
+                if (clipboardTypes is null || LanClipboardFiles.Allows(clipboardTypes.Value, entry.FullName))
+                {
+                    accepted.Add((entry, parts));
+                    acceptedBytes += entry.Length;
+                }
             }
-            if (new DriveInfo(System.IO.Path.GetPathRoot(folder)!).AvailableFreeSpace < total + 16 * 1024 * 1024)
+            if (accepted.Count == 0) throw new InvalidDataException("接收设备未启用本批文件类型。");
+            if (new DriveInfo(System.IO.Path.GetPathRoot(folder)!).AvailableFreeSpace < acceptedBytes + 16 * 1024 * 1024)
                 throw new IOException("接收磁盘空间不足。");
-            foreach (var entry in archive.Entries)
+            foreach (var (entry, parts) in accepted)
             {
                 token.ThrowIfCancellationRequested();
-                var destination = System.IO.Path.Combine(staging, System.IO.Path.Combine(ValidateEntry(entry.FullName)));
+                var destination = System.IO.Path.Combine(staging, System.IO.Path.Combine(parts));
                 if (entry.FullName.EndsWith('/')) { Directory.CreateDirectory(destination); continue; }
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination)!);
                 await using var input = entry.Open();
@@ -116,6 +134,8 @@ internal sealed class LanBundle(string path) : IDisposable
             for (var index = 0; index < 10000; index++)
             {
                 token.ThrowIfCancellationRequested();
+                if (canPublish?.Invoke() == false)
+                    throw new OperationCanceledException("文件同步设置已变化。");
                 var destination = System.IO.Path.Combine(folder, index == 0 ? name : $"{name} ({index})");
                 try { Directory.Move(staging, destination); return destination; }
                 catch (IOException) when (Directory.Exists(destination) || File.Exists(destination)) { }

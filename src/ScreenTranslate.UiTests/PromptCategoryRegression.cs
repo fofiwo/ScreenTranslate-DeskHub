@@ -2,7 +2,10 @@ using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using OverTranslate.Services.Library;
 using OverTranslate.Views.Library;
 using Xunit;
@@ -41,7 +44,7 @@ public sealed partial class ScreenTranslateShellTests
         store.Update(s => { s.Ai.Model = "fixture"; s.Ai.Endpoint = "http://localhost/v1"; });
         var review = store.SavePrompt(new() { Title = "代码回归审查", Description = "检查实现正确性", Content = "审查代码", Category = "代码审查", CategoryDescription = "检查实现正确性与回归", Tags = ["回归验证"] });
         store.SavePrompt(new() { Title = "截图迭代对比", Description = "对照参考图检查界面差异", Content = "对照参考图", Category = "视觉还原", CategoryDescription = "对照参考图还原视觉效果", Tags = ["截图对比"] });
-        for (var i = 0; i < 6; i++) store.SavePrompt(new() { Title = "示例分类 " + i, Content = "fixture", Category = "领域任务" + i, CategoryDescription = "独立任务示例" });
+        for (var i = 0; i < 16; i++) store.SavePrompt(new() { Title = "示例分类 " + i, Content = "fixture", Category = "领域任务" + i, CategoryDescription = "独立任务示例" });
         var copies = 0;
         var handler = new CategoryHandler();
         var window = new LibraryWindow(store, new LibraryHttp(handler), _ => copies++)
@@ -51,26 +54,61 @@ public sealed partial class ScreenTranslateShellTests
         try
         {
             window.Show(); window.UpdateLayout();
-            var tabs = Control<ListBox>("CategoryTabs");
-            Assert.Equal(Visibility.Visible, Control<Button>("MoreCategoriesButton").Visibility);
-            Control<Button>("MoreCategoriesButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var menu = Control<Button>("MoreCategoriesButton").ContextMenu;
-            menu.Items.Cast<MenuItem>().Single(c => c.Header.ToString()!.StartsWith("视觉还原")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            menu.IsOpen = false;
+            var categoryFilter = Control<ComboBox>("CategoryFilter");
+            Assert.Equal(20, categoryFilter.Items.Count);
+            Assert.Equal("全部分类 · 18", ((LibraryWindow.CategoryChoice)categoryFilter.SelectedItem).Label);
+            categoryFilter.IsDropDownOpen = true;
+            var popup = (Popup)categoryFilter.Template.FindName("PART_Popup", categoryFilter);
+            PumpUntil(() => popup.IsOpen && Visuals<ScrollViewer>(popup.Child).Single().ScrollableHeight > 0);
+            var options = Visuals<ScrollViewer>(popup.Child).Single();
+            Assert.InRange(options.ActualHeight, 32, categoryFilter.MaxDropDownHeight);
+            options.ScrollToEnd();
+            options.UpdateLayout();
+            Assert.Equal(options.ScrollableHeight, options.VerticalOffset);
+            categoryFilter.RaiseEvent(new System.Windows.Input.KeyEventArgs(Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(categoryFilter)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            categoryFilter.RaiseEvent(new System.Windows.Input.KeyEventArgs(Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(categoryFilter)!, Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.False(categoryFilter.IsDropDownOpen);
+            Assert.True(window.IsVisible);
+            categoryFilter.SelectedItem = categoryFilter.Items.Cast<LibraryWindow.CategoryChoice>().Single(c => c.Value == "视觉还原");
+            Assert.Equal("对照参考图还原视觉效果", categoryFilter.ToolTip);
             Assert.Single(Control<ListBox>("PromptList").Items);
+            Render(window, "prompt-categories-desktop", 1120, 760);
+            categoryFilter.IsDropDownOpen = true;
+            PumpUntil(() => popup.IsOpen && options.ActualHeight >= 32);
+            var popupBitmap = new RenderTargetBitmap((int)Math.Ceiling(((FrameworkElement)popup.Child).ActualWidth),
+                (int)Math.Ceiling(((FrameworkElement)popup.Child).ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            popupBitmap.Render(popup.Child);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(popupBitmap));
+            using (var output = System.IO.File.Create(System.IO.Path.Combine(AppContext.BaseDirectory, "ui-evidence", "prompt-category-dropdown.png")))
+                encoder.Save(output);
+            categoryFilter.IsDropDownOpen = false;
             Assert.Contains("截图对比", Control<ListBox>("TagFilters").Items.Cast<string>());
             Assert.DoesNotContain("回归验证", Control<ListBox>("TagFilters").Items.Cast<string>());
+            Control<ListBox>("TagFilters").SelectedItems.Add("截图对比");
+            Assert.Equal("细分标签（1）", Control<TextBlock>("TagFilterLabel").Text);
+            var tagToggle = Control<ToggleButton>("TagFilterToggle");
+            tagToggle.IsChecked = true;
+            Render(window, "prompt-categories-tags-minimum", 880, 580);
+            AssertInside(Control<FrameworkElement>("PromptDetail"), Control<Button>("PromptCopyButton"));
+            Assert.True(Control<TextBox>("PromptPreview").ActualHeight >= 68);
+            Assert.True(Control<ScrollViewer>("PromptHeader").ActualHeight >= 30);
+            tagToggle.IsChecked = false;
             Control<TextBox>("PromptSearch").Text = "代码";
             Assert.Empty(Control<ListBox>("PromptList").Items);
             Assert.Equal(Visibility.Visible, Control<Button>("SearchAllPrompts").Visibility);
             Control<Button>("SearchAllPrompts").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(((LibraryWindow.CategoryChoice)categoryFilter.SelectedItem).Value);
+            Assert.Equal("细分标签", Control<TextBlock>("TagFilterLabel").Text);
             Assert.Single(Control<ListBox>("PromptList").Items);
             Control<TextBox>("PromptSearch").Clear();
             var list = Control<ListBox>("PromptList");
             list.SelectedItem = list.Items.Cast<LibraryPrompt>().Single(p => p.Id == review.Id);
             list.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
             Assert.Equal(0, copies);
-            Render(window, "prompt-categories-desktop", 1120, 760);
+            list.ScrollIntoView(list.SelectedItem);
             Render(window, "prompt-categories-minimum", 880, 580);
 
             Invoke("NewPrompt_Click");

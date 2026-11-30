@@ -144,7 +144,7 @@ public sealed partial class LanClipboardCaptureTests
         var mixed = ImageData(); mixed.SetData(DataFormats.FileDrop, new[] { @"C:\fixture-must-not-be-opened.png" });
         foreach (var data in new[] { png, mixed })
         {
-            var payload = await LanClipboardSync.CaptureAsync(data);
+            var payload = await LanClipboardSync.CaptureAsync(data, LanClipboardFileTypes.Images);
             Assert.NotNull(payload); Assert.Equal("image", payload.Kind);
             var image = LanClipboardSync.DecodeImage(payload.Bytes);
             var pixels = new byte[4]; image.CopyPixels(pixels, 4, 0);
@@ -219,6 +219,91 @@ public sealed partial class LanClipboardCaptureTests
         Assert.Empty(received);
         sequence++; sync.NotifyClipboardChanged(); await Until(() => received.Count > 0);
         Assert.Equal(new byte[] { 2 }, received);
+    });
+
+    [Fact]
+    public void Copied_files_sync_both_ways_through_the_file_channel_and_filter_types() => OnSta(async () =>
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lan-clipboard-files-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var picture = Path.Combine(root, "示例.PNG");
+            var document = Path.Combine(root, "文档.txt");
+            var blocked = Path.Combine(root, "blocked.exe");
+            var bytes = ClipboardContent.EncodeImage((BitmapSource)ImageData().GetData(DataFormats.Bitmap));
+            File.WriteAllBytes(picture, bytes);
+            File.WriteAllText(document, "fixture document");
+            File.WriteAllText(blocked, "excluded");
+            var data = new DataObject(DataFormats.FileDrop, new[] { picture, document, blocked });
+            var types = LanClipboardFileTypes.Images | LanClipboardFileTypes.Text;
+            Assert.Null(await LanClipboardSync.CaptureAsync(data));
+            Assert.Equal(new[] { picture, document }, (await LanClipboardSync.CaptureAsync(data, types))!.Files);
+            var cut = new DataObject(DataFormats.FileDrop, new[] { picture });
+            cut.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes(2)));
+            Assert.Null(await LanClipboardSync.CaptureAsync(cut, types));
+
+            await using var host = new LanNode("fixture-A", () => Path.Combine(root, "A"));
+            await using var client = new LanNode("fixture-B", () => Path.Combine(root, "B"));
+            host.ConfirmPairAsync = (_, _) => Task.FromResult(true);
+            host.ConfirmFilesAsync = (_, _) => throw new InvalidOperationException("自动同步不得走手动确认");
+            await host.ListenAsync(IPAddress.Loopback, 0);
+            await client.ConnectAsync(IPAddress.Loopback, host.Port, host.PairCode);
+            Assert.False(await client.SendClipboardFilesAsync([picture], default, () => true));
+            Assert.False(Directory.Exists(Path.Combine(root, "A")));
+            var receivedA = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var receivedB = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.PrepareClipboardFiles = () => new(LanClipboardFileTypes.Text, () => true,
+                (_, _, _) => throw new InvalidOperationException("未启用的文件不得发布"));
+            Assert.False(await client.SendClipboardFilesAsync([picture], default, () => true));
+            Assert.Empty(Directory.GetDirectories(Path.Combine(root, "A")));
+            var mixedPaths = new List<string>();
+            host.PrepareClipboardFiles = () => new(LanClipboardFileTypes.Text, () => true, (paths, _, _) =>
+            {
+                mixedPaths.AddRange(paths);
+                return Task.CompletedTask;
+            });
+            Assert.True(await client.SendClipboardFilesAsync([picture, document], default, () => true));
+            Assert.Equal("文档.txt", Path.GetFileName(Assert.Single(mixedPaths)));
+
+            var journalPath = Path.Combine(root, "journal.json");
+            host.Activities = new SyncActivityStore(journalPath);
+            host.PrepareClipboardFiles = () => new(LanClipboardFileTypes.Text, () => true,
+                (_, _, _) => Task.FromException(new InvalidOperationException("fixture clipboard changed")));
+            Assert.False(await client.SendClipboardFilesAsync([document], default, () => true));
+            var receipt = Assert.Single(new SyncActivityStore(journalPath).ReceivedSnapshot());
+            Assert.Equal(SyncIssue.Clipboard, receipt.Issue);
+            Assert.Equal("fixture document", File.ReadAllText(Assert.Single(Directory.GetFiles(receipt.Folder))));
+
+            host.PrepareClipboardFiles = () => new(types, () => true, (paths, origin, _) =>
+            {
+                Assert.Equal("fixture-B", origin);
+                receivedA.SetResult(paths);
+                return Task.CompletedTask;
+            });
+            client.PrepareClipboardFiles = () => new(types, () => true, (paths, origin, _) =>
+            {
+                Assert.Equal("fixture-A", origin);
+                receivedB.SetResult(paths);
+                return Task.CompletedTask;
+            });
+            using var a = new LanClipboardSync(Dispatcher.CurrentDispatcher, host,
+                () => LanClipboardSync.CaptureAsync(data, types), () => 1, listen: false);
+            using var b = new LanClipboardSync(Dispatcher.CurrentDispatcher, client,
+                () => LanClipboardSync.CaptureAsync(data, types), () => 2, listen: false);
+            a.NotifyClipboardChanged();
+            b.NotifyClipboardChanged();
+            foreach (var received in new[] { receivedA, receivedB })
+            {
+                var paths = await received.Task.WaitAsync(TimeSpan.FromSeconds(8));
+                Assert.Equal(2, paths.Length);
+                Assert.Equal(bytes, File.ReadAllBytes(paths.Single(path => Path.GetFileName(path) == "示例.PNG")));
+                Assert.Equal("fixture document", File.ReadAllText(paths.Single(path => Path.GetFileName(path) == "文档.txt")));
+            }
+            Assert.True(host.IsConnected);
+            Assert.True(client.IsConnected);
+        }
+        finally { Directory.Delete(root, true); }
     });
 
     [Fact]

@@ -242,6 +242,13 @@ public partial class LibraryWindow : Window
         if (EditorLayer.Visibility == Visibility.Visible && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
         { SaveEditor_Click(sender, e); e.Handled = true; return; }
         if (e.Key != Key.Escape) return;
+        for (var source = e.OriginalSource as DependencyObject; source is not null;
+             source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source))
+        {
+            if (source is ComboBox { IsDropDownOpen: true }
+                || source is ComboBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) is ComboBox { IsDropDownOpen: true })
+                return;
+        }
         if (SuggestedCategoryLayer.Visibility == Visibility.Visible)
         { CloseSuggestedCategory_Click(sender, e); e.Handled = true; return; }
         if (CategoryPlanLayer.Visibility == Visibility.Visible)
@@ -459,12 +466,13 @@ public partial class LibraryWindow : Window
         {
             // 搜索、筛选和追加列表只使用界面快照，写入完成及同步通知才重新读盘。
             var state = _viewState;
-            RefreshCategoryTabs();
+            RefreshCategoryFilter();
             _promptOrder = state.Prompts.Select((p, index) => (p.Id, index))
                 .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().index);
             var promptId = (PromptList.SelectedItem as LibraryPrompt)?.Id;
             var tags = state.Prompts.Where(p => _activeCategory is null || p.Category == _activeCategory).SelectMany(p => p.Tags).Distinct().Order(StringComparer.CurrentCulture).ToList();
             _selectedTags.IntersectWith(tags);
+            TagFilterLabel.Text = _selectedTags.Count > 0 ? $"细分标签（{_selectedTags.Count}）" : "细分标签";
             TagFilters.ItemsSource = tags.Where(t => t.Contains(TagSearch.Text, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var tag in _selectedTags) if (TagFilters.Items.Contains(tag)) TagFilters.SelectedItems.Add(tag);
             var filtered = LibraryStore.FilterPrompts(state, PromptSearch.Text, _selectedTags, _activeCategory).ToList();

@@ -6,11 +6,11 @@ using OverTranslate.Services.Library;
 
 namespace OverTranslate.Services.Lan;
 
-internal sealed record LanClipboardPayload(string Kind, byte[] Bytes, long Sequence = 0, string Origin = "");
+internal sealed record LanClipboardPayload(string Kind, byte[] Bytes, long Sequence = 0, string Origin = "", string[]? Files = null);
 internal sealed record LanPairRequest(string Name, string Address);
 internal sealed record LanProgress(string Name, long Completed, long Total, string Phase);
 internal sealed record LanHeader(string Kind, string Id = "", string Name = "", long Length = 0,
-    string Hash = "", bool Accepted = false, int Version = 3, bool FileOffers = false, bool Reconnect = false, string Origin = "", bool FileCancellation = false);
+    string Hash = "", bool Accepted = false, int Version = 3, bool FileOffers = false, bool Reconnect = false, string Origin = "", bool FileCancellation = false, bool ClipboardFiles = false);
 
 internal static class LanProtocol
 {
@@ -46,6 +46,8 @@ internal static class LanProtocol
         if (!Guid.TryParseExact(header.Id, "N", out _) || header.Hash.Length != 64
             || !header.Hash.All(Uri.IsHexDigit) || header.Length < 0)
             throw new InvalidDataException("传输信息无效。");
+        if (header.ClipboardFiles && (header.Kind is not ("bundle" or "file-offer") || header.Length > LanClipboardFiles.MaxBytes))
+            throw new InvalidDataException("剪贴板文件包无效或超过大小上限。");
         if (header.Kind is "file" or "bundle" or "file-offer")
         {
             if (header.Length > MaxFile) throw new InvalidDataException("文件超过 64 GB 上限。");

@@ -77,6 +77,14 @@ public sealed partial class ScreenTranslateShellTests
             sync.IsEnabled = false;
             Assert.Equal(0.45, sync.Opacity);
             sync.IsEnabled = true;
+            var fileTypes = ((WrapPanel)transfer.FindName("ClipboardFileTypesPanel")).Children.OfType<CheckBox>().ToArray();
+            Assert.Equal(6, fileTypes.Length);
+            Assert.All(fileTypes, box => Assert.False(box.IsChecked));
+            fileTypes.Single(box => Equals(box.Tag, "Images")).IsChecked = true;
+            sync.IsChecked = false;
+            Assert.All(fileTypes, box => Assert.False(box.IsEnabled));
+            sync.IsChecked = true;
+            Assert.True(fileTypes.Single(box => Equals(box.Tag, "Images")).IsChecked);
             var history = (SyncActivityWindow)windows[1];
             var list = (ListBox)history.FindName("ActivityList");
             list.SelectedIndex = 0; list.UpdateLayout();

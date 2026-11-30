@@ -64,6 +64,20 @@ internal sealed class LanClipboardSync : IDisposable
     private string _pendingPeer = "";
     private long _retryUntil;
     private CancellationTokenSource? _publishRequest;
+    private CancellationTokenSource? _fileRequest;
+    private volatile LanClipboardFileTypes _fileTypes;
+    private int _fileVersion;
+    public LanClipboardFileTypes FileTypes
+    {
+        get => _fileTypes;
+        set
+        {
+            if (_fileTypes == value) return;
+            Interlocked.Increment(ref _fileVersion);
+            _fileTypes = value;
+            _fileRequest?.Cancel();
+        }
+    }
     public bool Enabled
     {
         get => _enabled;
@@ -71,7 +85,7 @@ internal sealed class LanClipboardSync : IDisposable
         {
             if (_enabled != value) Interlocked.Increment(ref _receiveVersion);
             _enabled = value;
-            if (!value) { _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); }
+            if (!value) { _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); _fileRequest?.Cancel(); }
             else _loop.Reset();
         }
     }
@@ -82,7 +96,7 @@ internal sealed class LanClipboardSync : IDisposable
     {
         _dispatcher = dispatcher;
         _node = node;
-        _capture = capture ?? CaptureAsync;
+        _capture = capture ?? (() => CaptureAsync(Clipboard.GetDataObject(), FileTypes));
         _sequence = sequence ?? GetClipboardSequenceNumber;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(120), DispatcherPriority.Background,
             async (_, _) => { _timer!.Stop(); await PublishAsync(); }, dispatcher);
@@ -173,6 +187,11 @@ internal sealed class LanClipboardSync : IDisposable
                 }
                 if (!Current() || _node.ClipboardPeerKey != peer) continue;
                 if (payload is null) return;
+                if (payload.Files is { } files)
+                {
+                    _ = PublishFilesAsync(files, Latest, peer, _node.ConnectionVersion);
+                    return;
+                }
                 payload = payload with { Sequence = sequence };
                 if (!_loop.ShouldSend(payload, _node.ConnectionVersion)) return;
                 Notice?.Invoke(this, payload.Kind == "text" ? "正在同步新复制的文本…" : "正在同步新复制的图片…");
@@ -206,9 +225,53 @@ internal sealed class LanClipboardSync : IDisposable
         }
     }
 
-    private static Task<LanClipboardPayload?> CaptureAsync() => CaptureAsync(Clipboard.GetDataObject());
+    private async Task PublishFilesAsync(string[] paths, Func<bool> latest, string peer, long connection)
+    {
+        _fileRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _fileRequest = request;
+        bool SameConnection() => !request.IsCancellationRequested && Enabled && !_disposed
+            && _node.ConnectionVersion == connection && _node.ClipboardPeerKey == peer;
+        try
+        {
+            if (!_node.SupportsClipboardFiles)
+            {
+                Notice?.Invoke(this, "对方版本不支持复制文件同步。");
+                return;
+            }
+            var files = await Task.Run(() => paths.Where(File.Exists).Take(LanClipboardFiles.MaxCount + 1).ToArray(), request.Token);
+            if (files.Length == 0 || !latest() || !SameConnection()) return;
+            Notice?.Invoke(this, "正在同步复制的文件…");
+            var accepted = await _node.SendClipboardFilesAsync(files, request.Token, () => latest() && SameConnection());
+            if (SameConnection())
+                Notice?.Invoke(this, accepted ? "对方已同步其启用的文件类型。" : "对方未将文件写入剪贴板，请检查对方设置或同步记录。");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!SameConnection()) return;
+            _node.ReportPreparationFailure(SyncKind.Files, ex);
+            Notice?.Invoke(this, "复制的文件同步失败，请查看同步记录。");
+        }
+        finally { if (ReferenceEquals(_fileRequest, request)) _fileRequest = null; }
+    }
 
-    internal static async Task<LanClipboardPayload?> CaptureAsync(System.Windows.IDataObject? data)
+    internal LanClipboardFileReception? PrepareFileReception()
+    {
+        var version = Volatile.Read(ref _receiveVersion);
+        var fileVersion = Volatile.Read(ref _fileVersion);
+        var types = FileTypes;
+        if (types == LanClipboardFileTypes.None || !Enabled || _disposed) return null;
+        var connection = _node.ConnectionVersion;
+        var sequence = _sequence();
+        bool Current() => Enabled && !_disposed && Volatile.Read(ref _receiveVersion) == version
+            && Volatile.Read(ref _fileVersion) == fileVersion && FileTypes == types
+            && _node.ConnectionVersion == connection;
+        return new(types, Current, (paths, origin, token) => LanClipboardWriter.ApplyAsync(
+            new("files", [], Origin: origin, Files: paths), null, token, Current, () => _sequence() == sequence));
+    }
+
+    internal static async Task<LanClipboardPayload?> CaptureAsync(System.Windows.IDataObject? data, LanClipboardFileTypes fileTypes = LanClipboardFileTypes.None)
     {
         if (data is null) throw new ExternalException("剪贴板尚未就绪。");
         if (data.GetDataPresent(OriginFormat) || data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing")) return null;
@@ -237,6 +300,11 @@ internal sealed class LanClipboardSync : IDisposable
             var bytes = await Task.Run(() => ClipboardHistory.ClipboardContent.EncodeImage(frozen));
             if (bytes.Length > LanProtocol.MaxClipboard) throw new InvalidDataException("图片超过同步大小上限。");
             return new("image", bytes);
+        }
+        if (fileTypes != LanClipboardFileTypes.None && data.GetDataPresent(DataFormats.FileDrop, false))
+        {
+            var paths = LanClipboardFiles.ReadPaths(data, fileTypes);
+            return paths.Length == 0 ? null : new("files", [], Files: paths);
         }
         if (data.GetDataPresent(DataFormats.FileDrop) || !data.GetDataPresent(DataFormats.UnicodeText)) return null;
         var text = data.GetData(DataFormats.UnicodeText) as string;
@@ -274,7 +342,7 @@ internal sealed class LanClipboardSync : IDisposable
 
     public void Dispose()
     {
-        _disposed = true; _dirty = false; _timer.Stop(); _publishRequest?.Cancel();
+        _disposed = true; _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); _fileRequest?.Cancel();
         if (_source is null) return;
         RemoveClipboardFormatListener(_source.Handle);
         _source.RemoveHook(WndProc); _source.Dispose(); _source = null;

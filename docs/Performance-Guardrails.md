@@ -63,6 +63,8 @@
 
 任务分类（2026-11-17）：分类/标签/搜索复用当前快照与 30 条追加机制，不在输入时读盘。新建先保存再异步分类；元数据整理合为同一请求，批量每次最多 10 条、顺序请求，完整输入超过 60,000 字符则拒绝，不截断正文。单条与单批分类请求截止时间均为 5 分钟，底层 HTTP 上限同步调整；保留主动取消和窗口生命周期取消，模型目录获取与独立元数据整理保留各自的较短截止时间。人工分类和内容变更拒绝旧结果覆盖；分类写入后台重读、合并并等待退出。单击条目复制完整正文，方向键选择并查看详情，按钮或 Enter 也可复制；按钮事件独立处理，避免一次点击重复复制。同步协议升为 3，提示词与模型资料同步要求两端均为支持分类的新版。回归增加 `PromptClassificationTests` 与 `SCREEN_TRANSLATE_PROMPT_CATEGORIES_ONLY`，并保留紧凑布局、保存反馈、复制次数和刷新专项。[机制与验证边界](Prompt-Categories-2026-11-17.md)。
 
+分类下拉从同一快照生成完整分类和计数，相同选项集复用现有绑定；标签仍在当前分类内筛选。资料库布局和连接编辑器可用 `SCREEN_TRANSLATE_LIBRARY_LAYOUT_ONLY=1` 定向验证。
+
 保留约束：UI 快照不参与覆盖整库写入。继续使用 `LibraryStore` 写前重读、互斥锁、原子替换、字段保护和冲突检查；“已复制但次数保存失败”须单独报告，自动收起后发生的失败在下次打开时显示，不抢回焦点。正文筛选和 UI 绑定仍有规模成本，30 条追加不是磁盘分页。
 
 实现：[LibraryWindow](../src/OverTranslate/Views/Library/LibraryWindow.xaml.cs)、[LibraryClipboard](../src/OverTranslate/Services/Library/LibraryClipboard.cs)、[LibraryStore](../src/OverTranslate/Services/Library/LibraryStore.cs)、[ShellWindow](../src/OverTranslate/Views/Shell/ShellWindow.xaml.cs)。回归：`LibraryFilterPerformanceTests`、[FrontendPerformanceRegression](../src/ScreenTranslate.UiTests/FrontendPerformanceRegression.cs)、[RefreshPerformanceRegression](../src/ScreenTranslate.UiTests/RefreshPerformanceRegression.cs)、资料库 UI 专项。
@@ -114,6 +116,8 @@
 已有实现：WGC 捕获限制昂贵 GPU→CPU 回读频率；间隔内的新帧保留最新一张并到期读取，避免静态画面一次变化后永远停留在旧帧。无人轮询时跳过；同一尺寸的帧池重建失败不逐帧重试。当前普通回读间隔为 120 ms，真实尺寸变化另有即时处理。
 
 局域网连接将剪贴板、文件和资料库分为三条逻辑流；每通道一个未消费分块及确认机制控制背压，避免慢文件占住剪贴板消费路径。共享 TLS 连接及实际带宽仍然共用，不是三条独占物理网络。
+
+复制文件自动同步使用既有文件通道和分块确认，文件打包与传输不占用文本和位图的剪贴板发布队列。两端按设备启用类型，默认关闭，接收端解包前验证整批结构和大小（最多 100 个平铺文件，单批上限 256 MB），只提取本机勾选的类型；整批均未勾选时拒收。解包后把接收目录中的本机路径和来源标记原生写入 CF_HDROP。传输中若接收端剪贴板已变化，则保留更新的剪贴板内容，并在收件列表保留已落盘文件；发送端仅在对方确认剪贴板写入后显示同步成功。带文件路径元数据的 PNG 或位图仍按图片同步。手动传文件继续逐批确认。回归入口为 `LanClipboardCaptureTests` 与 `LanReconnectTests`。
 
 局域网剪贴板接收（2026-11-17）：解码后由后台 STA 原生发布 Unicode 文本或 PNG + 独立 DDB，复用资料库/截图的发布代码；来源标记与正文在同一次剪贴板锁内提交，不使用 OLE Flush。读回核对来源、正文、位图 RGB 及读取期间序号，成功后才返回确认。写入占用与读回占用分别最多尝试 6 次、间隔 60 ms；读回重试不得重发正文。暂停后再恢复也使旧接收请求失效；仍在系统同步调用中的工作不能强行终止，后台线程不等于进程隔离。原生来源流兼容旧版托管字符串；日志只记录异常类型与 HRESULT。回归：`LanClipboardWriterTests`、`LanClipboardRecoveryTests`、`LanClipboardCaptureTests`；真实系统剪贴板专项需设置 `SCREEN_TRANSLATE_LAN_CLIPBOARD_NATIVE=1`，使用合成内容并校验跨进程粘贴。[本轮验证与边界](Clipboard-Lan-Receive-2026-11-17.md)。
 

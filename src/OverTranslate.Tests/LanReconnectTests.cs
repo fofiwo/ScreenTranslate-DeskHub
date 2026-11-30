@@ -24,12 +24,14 @@ public sealed class LanReconnectTests : IDisposable
             host.ConfirmPairAsync = (_, _) => Task.FromResult(true);
             await host.ListenAsync(IPAddress.Loopback, 0);
             await client.ConnectAsync(IPAddress.Loopback, host.Port, host.PairCode);
-            profiles.Save([new(id, "fixture-B", true, "127.0.0.1", host.Port, host.PairCode, host.ExportListenIdentity(), true, false, true)]);
+            profiles.Save([new(id, "fixture-B", true, "127.0.0.1", host.Port, host.PairCode, host.ExportListenIdentity(), true, false, true,
+                ClipboardFiles: LanClipboardFileTypes.Images | LanClipboardFileTypes.Text)]);
             var encrypted = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(path));
             Assert.DoesNotContain("fixture-B", encrypted);
             Assert.DoesNotContain(host.PairCode, encrypted);
         }
         var restored = new LanTrustedDevices(path).Load().Single();
+        Assert.Equal(LanClipboardFileTypes.Images | LanClipboardFileTypes.Text, restored.ClipboardFiles);
         await using var restartedHost = new LanNode("fixture-A", () => _root);
         await using var restartedClient = new LanNode("fixture-B", () => _root);
         restartedHost.ConfirmPairAsync = (peer, _) => Task.FromResult(peer.Name == restored.Name);

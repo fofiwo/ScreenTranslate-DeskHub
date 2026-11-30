@@ -20,6 +20,7 @@ public partial class LanTransferWindow : Window
     private IPAddress? _listeningAddress;
     private LanPreferences _preferences;
     private LanClipboardSync? _clipboard;
+    private LanClipboardFileTypes _clipboardFileTypes;
     private LanLibrarySync? _library;
     private CancellationTokenSource? _files;
     private bool _ready;
@@ -58,6 +59,10 @@ public partial class LanTransferWindow : Window
         ReceiveFolderBox.Text = _preferences.ReceiveFolder;
         AutoSyncBox.IsChecked = _preferences.AutoSync;
         LibrarySyncBox.IsChecked = _preferences.AutoSyncLibrary;
+        _clipboardFileTypes = trusted?.ClipboardFiles ?? LanClipboardFileTypes.None;
+        foreach (System.Windows.Controls.CheckBox box in ClipboardFileTypesPanel.Children)
+            box.IsChecked = _clipboardFileTypes.HasFlag(Enum.Parse<LanClipboardFileTypes>((string)box.Tag));
+        ClipboardFileTypesPanel.IsEnabled = _preferences.AutoSync;
         RefreshLocalAddresses();
         LocalAddressBox.DropDownOpened += (_, _) => RefreshLocalAddresses();
         _node.ConfirmPairAsync = async (peer, token) => await Dispatcher.InvokeAsync(() =>
@@ -66,7 +71,7 @@ public partial class LanTransferWindow : Window
             if (_trusted is not null) return _trusted.Name == peer.Name;
             if (!IsVisible) Show();
             Activate();
-            return AppMessageWindow.ShowMessage(this, $"设备 {peer.Name}（{peer.Address}）请求配对。\n允许同步已勾选的内容（若开启资料库同步，将包括模型 API Key）。\n勾选“记住此设备”会加密保存信任信息并在重启后自动重连。\n文件批次会单独询问是否接收及保存位置。",
+            return AppMessageWindow.ShowMessage(this, $"设备 {peer.Name}（{peer.Address}）请求配对。\n允许同步已勾选的内容（若开启资料库同步，将包括模型 API Key）。\n勾选“记住此设备”会加密保存信任信息并在重启后自动重连。\n手动发送的文件批次会单独询问是否接收及保存位置；复制文件自动同步按设备设置授权。",
                 "确认局域网配对", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         }, System.Windows.Threading.DispatcherPriority.Normal, token);
         _node.Changed += Node_Changed;
@@ -113,6 +118,8 @@ public partial class LanTransferWindow : Window
             _clipboard = new(Dispatcher, _node);
             _clipboard.Notice += (_, message) => ShowClipboardStatus(message);
             _node.ApplyClipboardAsync = _clipboard.ApplyAsync;
+            _node.PrepareClipboardFiles = _clipboard.PrepareFileReception;
+            _clipboard.FileTypes = _clipboardFileTypes;
         }
         _clipboard.Enabled = _preferences.AutoSync;
         EnsureLibrarySync();
@@ -143,6 +150,7 @@ public partial class LanTransferWindow : Window
             LibrarySyncBox.IsChecked = true;
         }
         finally { _ready = true; }
+        ClipboardFileTypesPanel.IsEnabled = true;
         _node.ClipboardEnabled = _node.LibraryEnabled = true;
         EnsureClipboard();
         UpdatePairingInfo(); UpdateClipboardAvailability();
@@ -286,8 +294,19 @@ public partial class LanTransferWindow : Window
         _preferences = _preferences with { AutoSync = AutoSyncBox.IsChecked == true };
         _node.ClipboardEnabled = _preferences.AutoSync;
         if (_clipboard is not null) _clipboard.Enabled = _preferences.AutoSync;
+        ClipboardFileTypesPanel.IsEnabled = _preferences.AutoSync;
         UpdateClipboardAvailability();
         SavePreferences();
+    }
+
+    private void ClipboardFileTypes_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var box = (System.Windows.Controls.CheckBox)sender;
+        var type = Enum.Parse<LanClipboardFileTypes>((string)box.Tag);
+        _clipboardFileTypes = box.IsChecked == true ? _clipboardFileTypes | type : _clipboardFileTypes & ~type;
+        if (_clipboard is not null) _clipboard.FileTypes = _clipboardFileTypes;
+        RememberCurrentPreferences();
     }
 
     private void ChooseFolder_Click(object sender, RoutedEventArgs e)

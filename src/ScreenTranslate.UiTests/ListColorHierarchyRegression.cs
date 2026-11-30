@@ -49,7 +49,7 @@ public sealed partial class ScreenTranslateShellTests
                     {
                         ((TabControl)library.FindName("Tabs")).SelectedIndex = tab;
                         library.UpdateLayout();
-                        VerifyListSurfaces((ListBox)library.FindName(tab == 0 ? "PromptList" : "ModelList"));
+                        VerifyListSurfaces((ListBox)library.FindName(tab == 0 ? "PromptList" : "ModelList"), flatRows: true);
                         Render(library, $"colors-{theme}-{(tab == 0 ? "prompts" : "models")}-{minimum}", minimum ? 880 : 1120, minimum ? 580 : 760);
                     }
                     clipboard.Width = minimum ? 460 : 560;
@@ -63,7 +63,7 @@ public sealed partial class ScreenTranslateShellTests
         finally { library.CloseForTests(); clipboard.Close(); ApplyTheme(System.Windows.Application.Current, "Light"); }
     }
 
-    private static void VerifyListSurfaces(ListBox list)
+    private static void VerifyListSurfaces(ListBox list, bool flatRows = false)
     {
         list.SelectedIndex = 0;
         list.UpdateLayout();
@@ -71,11 +71,16 @@ public sealed partial class ScreenTranslateShellTests
         var selected = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
         Border Surface(ListBoxItem item) => Visuals<Border>(item).First(b => b.Name is "Root" or "Card" or "RowSurface");
         Color Fill(ListBoxItem item) => ((SolidColorBrush)Surface(item).Background).Color;
-        var normal = Fill(row);
+        var normal = flatRows ? TextBackground(row) : Fill(row);
         var chosen = Fill(selected);
-        Assert.True(normal.A == 255, "Ordinary list rows need an opaque surface distinct from the list tray.");
+        if (flatRows)
+            Assert.Equal(0, Fill(row).A);
+        else
+        {
+            Assert.Equal(255, normal.A);
+            Assert.True(Contrast(normal, ((SolidColorBrush)list.Background).Color) >= 1.08, "Rows must separate from the list tray.");
+        }
         Assert.True(Contrast(normal, chosen) >= 1.12, "Selected rows must remain distinguishable from ordinary rows without focus.");
-        Assert.True(Contrast(normal, ((SolidColorBrush)list.Background).Color) >= 1.08, "Rows must separate from the list tray.");
         foreach (var item in new[] { row, selected })
         foreach (var text in Visuals<TextBlock>(item).Where(t => t.IsVisible && !string.IsNullOrEmpty(t.Text)))
             Assert.True(Contrast(((SolidColorBrush)text.Foreground).Color, TextBackground(text)) >= 4.5, $"List text must remain readable: {text.Text}");

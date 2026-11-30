@@ -82,7 +82,7 @@ public partial class LanTransferWindow
             (listener ? _listeningAddress : _remoteAddress)?.ToString() ?? _trusted?.Address ?? "",
             listener ? _node.Port : _remotePort,
             listener ? _node.PairCode : _remotePairCode, identity, _node.ClipboardEnabled, _node.LibraryEnabled,
-            RememberDeviceBox.IsChecked == true, DateTimeOffset.Now, _node.PeerAddress);
+            RememberDeviceBox.IsChecked == true, DateTimeOffset.Now, _node.PeerAddress, _clipboardFileTypes);
         PersistTrust();
         if (_trusted.AutoReconnect) StartReconnect();
     }
@@ -191,7 +191,7 @@ public partial class LanTransferWindow
     private void RememberCurrentPreferences()
     {
         if (_trusted is null) return;
-        _trusted = _trusted with { Clipboard = _node.ClipboardEnabled, Library = _node.LibraryEnabled };
+        _trusted = _trusted with { Clipboard = _node.ClipboardEnabled, Library = _node.LibraryEnabled, ClipboardFiles = _clipboardFileTypes };
         PersistTrust();
     }
 }

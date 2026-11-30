@@ -9,7 +9,7 @@ namespace OverTranslate.Views.Library;
 
 public partial class LibraryWindow
 {
-    internal sealed record CategoryChoice(string? Value, string Label);
+    internal sealed record CategoryChoice(string? Value, string Label, string? Description = null);
     internal sealed class ClassificationRow(LibraryPrompt expected, PromptClassification result)
     {
         public LibraryPrompt Expected { get; } = expected;
@@ -25,29 +25,26 @@ public partial class LibraryWindow
     private CancellationTokenSource? _categoryPlanCancellation;
     private readonly ObservableCollection<ClassificationRow> _classificationRows = [];
 
-    private void RefreshCategoryTabs()
+    private void RefreshCategoryFilter()
     {
         var catalog = PromptCategories.Catalog(_viewState.Prompts);
         if (_activeCategory is { Length: > 0 } && !catalog.Any(c => c.Name == _activeCategory)) _activeCategory = null;
-        var visible = catalog.Take(5).ToList();
-        if (_activeCategory is { Length: > 0 } && visible.All(c => c.Name != _activeCategory))
-            visible[^1] = catalog.First(c => c.Name == _activeCategory);
         var counts = _viewState.Prompts.GroupBy(p => p.Category).ToDictionary(g => g.Key, g => g.Count());
-        var choices = new List<CategoryChoice> { new(null, $"全部 {_viewState.Prompts.Count}") };
-        choices.AddRange(visible.Select(c => new CategoryChoice(c.Name, $"{c.Name} {counts.GetValueOrDefault(c.Name)}")));
-        choices.Add(new("", $"待分类 {counts.GetValueOrDefault("")}"));
-        CategoryTabs.ItemsSource = choices;
-        CategoryTabs.SelectedItem = choices.First(c => c.Value == _activeCategory);
-        MoreCategoriesButton.Visibility = catalog.Count > 5 ? Visibility.Visible : Visibility.Collapsed;
-        CategoryScope.Text = _activeCategory is null ? "全部任务 · 每条提示词一个主要分类，工具和方法作为细分标签。"
-            : _activeCategory.Length == 0 ? "待分类 · 新分类待确认、服务失败或用途不明确的提示词。"
-            : catalog.First(c => c.Name == _activeCategory).Description;
+        var choices = new List<CategoryChoice> { new(null, $"全部分类 · {_viewState.Prompts.Count}", "搜索所有分类中的提示词。") };
+        choices.AddRange(catalog.Select(c => new CategoryChoice(c.Name, $"{c.Name} · {counts.GetValueOrDefault(c.Name)}", c.Description)));
+        choices.Add(new("", $"待分类 · {counts.GetValueOrDefault("")}", "新分类待确认、服务失败或用途不明确的提示词。"));
+        if (CategoryFilter.ItemsSource is not IEnumerable<CategoryChoice> previous || !previous.SequenceEqual(choices))
+            CategoryFilter.ItemsSource = choices;
+        var selected = CategoryFilter.Items.Cast<CategoryChoice>().First(c => c.Value == _activeCategory);
+        CategoryFilter.SelectedItem = selected;
+        CategoryFilter.ToolTip = selected.Description;
+        System.Windows.Automation.AutomationProperties.SetHelpText(CategoryFilter, selected.Description ?? "");
         PromptSearch.ToolTip = _activeCategory is null ? "搜索全部提示词的标题、描述、正文、标签和分类" : $"仅在“{(_activeCategory.Length == 0 ? "待分类" : _activeCategory)}”中搜索";
     }
 
-    private void CategoryTabs_Changed(object sender, SelectionChangedEventArgs e)
+    private void CategoryFilter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || !_ready || !ReferenceEquals(e.Source, CategoryTabs) || CategoryTabs.SelectedItem is not CategoryChoice choice) return;
+        if (_loading || !_ready || !ReferenceEquals(e.Source, CategoryFilter) || CategoryFilter.SelectedItem is not CategoryChoice choice) return;
         SelectCategory(choice.Value);
     }
     private void SelectCategory(string? category)
@@ -55,18 +52,6 @@ public partial class LibraryWindow
         _activeCategory = category; _selectedTags.Clear(); _visiblePrompts = 30; RefreshPromptViews();
     }
     private void SearchAllPrompts_Click(object sender, RoutedEventArgs e) => SelectCategory(null);
-    private void MoreCategories_Click(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu { PlacementTarget = MoreCategoriesButton };
-        MoreCategoriesButton.ContextMenu = menu;
-        foreach (var category in PromptCategories.Catalog(_viewState.Prompts))
-        {
-            var item = new MenuItem { Header = $"{category.Name} · {_viewState.Prompts.Count(p => p.Category == category.Name)}", ToolTip = category.Description, IsCheckable = true, IsChecked = category.Name == _activeCategory };
-            item.Click += (_, _) => SelectCategory(category.Name);
-            menu.Items.Add(item);
-        }
-        menu.IsOpen = true;
-    }
 
     private void RefreshCategoryDetail()
     {
@@ -81,7 +66,6 @@ public partial class LibraryWindow
             PromptCategoryBox.SelectedItem = choices.FirstOrDefault(c => c.Value == prompt?.Category);
             PromptCategoryBox.IsEnabled = prompt is not null && !_summarizing.Contains(prompt.Id);
             SuggestedCategoryButton.Visibility = prompt?.SuggestedCategory.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            SuggestedCategoryButton.Content = $"查看建议：{prompt?.SuggestedCategory}";
             PromptCategoryStatus.Text = prompt is null ? "" : _summarizing.Contains(prompt.Id) ? "已保存，AI 正在整理与分类；仍可查看或复制。"
                 : prompt.SuggestedCategory.Length > 0 ? "新分类待确认 · 查看建议并确认，或选择已有分类。"
                 : prompt.CategoryNote.Length > 0 ? prompt.CategoryNote

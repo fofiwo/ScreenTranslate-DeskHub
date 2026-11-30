@@ -32,9 +32,9 @@ public partial class SyncActivityWindow : Window
     private void Selection_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         var item = ActivityList.SelectedItem as SyncActivity;
-        OpenFolderButton.IsEnabled = item is { Incoming: true, State: SyncState.Completed, Folder.Length: > 0 };
+        OpenFolderButton.IsEnabled = item is { Incoming: true, Folder.Length: > 0 };
         RetryButton.IsEnabled = !_retrying && item is { Incoming: false, Kind: SyncKind.Files, Active: false, Sources.Length: > 0 };
-        CancelSendButton.IsEnabled = item is { Incoming: false, Kind: SyncKind.Files, Active: true };
+        CancelSendButton.IsEnabled = item is { Incoming: false, Kind: SyncKind.Files, Active: true, Sources.Length: > 0 };
     }
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {

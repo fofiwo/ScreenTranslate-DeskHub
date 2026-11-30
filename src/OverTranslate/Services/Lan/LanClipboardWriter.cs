@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -16,12 +17,13 @@ internal static class LanClipboardWriter
     private static readonly SemaphoreSlim Writer = new(1, 1);
 
     internal static async Task ApplyAsync(LanClipboardPayload payload, BitmapSource? image,
-        CancellationToken token, Func<bool> canApply)
+        CancellationToken token, Func<bool> canApply, Func<bool>? canReplace = null)
     {
         var text = payload.Kind == "text" ? new UTF8Encoding(false, true).GetString(payload.Bytes) : null;
-        if (text?.Contains('\0') == true || payload.Kind is not ("text" or "image"))
+        if (text?.Contains('\0') == true || payload.Kind is not ("text" or "image" or "files"))
             throw new InvalidDataException("不支持的剪贴板内容。");
-        var content = text is null ? payload.Bytes : Encoding.Unicode.GetBytes(text + '\0');
+        var files = payload.Kind == "files";
+        var content = files ? EncodeFileDrop(payload.Files!) : text is null ? payload.Bytes : Encoding.Unicode.GetBytes(text + '\0');
         var origin = Encoding.UTF8.GetBytes(payload.Origin);
         await Writer.WaitAsync(token).ConfigureAwait(false);
         try
@@ -31,8 +33,11 @@ internal static class LanClipboardWriter
                 using var owner = new HwndSource(new HwndSourceParameters("LAN clipboard writer")
                     { ParentWindow = new IntPtr(-3), WindowStyle = 0 });
                 var markerFormat = RegisterClipboardFormat(LanClipboardSync.OriginFormat);
-                var contentFormat = text is null ? RegisterClipboardFormat("PNG") : 13u;
-                if (markerFormat == 0 || contentFormat == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+                var contentFormat = files ? 15u : text is null ? RegisterClipboardFormat("PNG") : 13u;
+                var copyEffectFormat = files ? RegisterClipboardFormat("Preferred DropEffect") : 0;
+                var copyEffect = files ? new byte[] { 1, 0, 0, 0 } : null;
+                if (markerFormat == 0 || contentFormat == 0 || files && copyEffectFormat == 0)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
                 void CheckCurrent()
                 {
                     token.ThrowIfCancellationRequested();
@@ -41,13 +46,27 @@ internal static class LanClipboardWriter
                 void Metadata()
                 {
                     SetBytes(markerFormat, origin);
+                    if (copyEffect is not null) SetBytes(copyEffectFormat, copyEffect);
                     if (text is null) SetBytes(contentFormat, content);
                 }
                 await WriteVerifiedAsync(() =>
                 {
                     CheckCurrent();
                     // 来源与正文在同一次 Open/Close 中提交，监听者不会先收到没有防回环标记的正文。
-                    if (text is null) ScreenshotClipboardImage.SetImage(image!, owner.Handle, Metadata);
+                    if (files)
+                    {
+                        if (!OpenClipboard(owner.Handle)) throw new COMException("Clipboard busy", Busy);
+                        try
+                        {
+                            CheckCurrent();
+                            if (canReplace?.Invoke() == false)
+                                throw new InvalidOperationException("本机剪贴板已有新内容，接收文件已保存。");
+                            if (!EmptyClipboard()) throw new Win32Exception(Marshal.GetLastWin32Error());
+                            Metadata();
+                        }
+                        finally { CloseClipboard(); }
+                    }
+                    else if (text is null) ScreenshotClipboardImage.SetImage(image!, owner.Handle, Metadata);
                     else LibraryClipboard.SetText(text, owner.Handle, Metadata);
                 }, () =>
                 {
@@ -56,7 +75,8 @@ internal static class LanClipboardWriter
                     if (!OpenClipboard(IntPtr.Zero)) throw new COMException("Clipboard busy", Busy);
                     try
                     {
-                        if (!Matches(markerFormat, origin) || !Matches(contentFormat, content))
+                        if (!Matches(markerFormat, origin) || !Matches(contentFormat, content)
+                            || copyEffect is not null && !Matches(copyEffectFormat, copyEffect))
                             throw new COMException("剪贴板内容已被替换或无法读回。", Changed);
                     }
                     finally { CloseClipboard(); }
@@ -67,6 +87,18 @@ internal static class LanClipboardWriter
             }).ConfigureAwait(false);
         }
         finally { Writer.Release(); }
+    }
+
+    private static byte[] EncodeFileDrop(string[] paths)
+    {
+        // CF_HDROP 的 DROPFILES 头后跟双空字符结尾的 UTF-16 路径列表。
+        const int headerSize = 20;
+        var list = Encoding.Unicode.GetBytes(string.Join('\0', paths) + "\0\0");
+        var bytes = new byte[headerSize + list.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, headerSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), 1);
+        list.CopyTo(bytes, headerSize);
+        return bytes;
     }
 
     internal static async Task WriteVerifiedAsync(Action write, Action verify, CancellationToken token)
@@ -120,6 +152,7 @@ internal static class LanClipboardWriter
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint RegisterClipboardFormat(string name);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] private static extern bool CloseClipboard();
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint format, IntPtr memory);
     [DllImport("user32.dll")] private static extern IntPtr GetClipboardData(uint format);
     [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();

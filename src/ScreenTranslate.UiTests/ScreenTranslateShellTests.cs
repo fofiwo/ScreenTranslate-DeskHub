@@ -52,6 +52,12 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyPromptCategories(libraryDirectory);
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_LIBRARY_LAYOUT_ONLY") == "1")
+                {
+                    VerifyLibraryTypography(libraryDirectory);
+                    VerifyLibraryConnectionEditor(libraryDirectory);
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_SNIP_COPY_ONLY") == "1")
                 {
                     VerifySnipCopyResponsiveness();

@@ -13,7 +13,7 @@ internal sealed record SyncActivity(string Id, SyncKind Kind, bool Incoming, str
     public bool Active => State is SyncState.Preparing or SyncState.Waiting or SyncState.Running or SyncState.Confirming;
     public string KindLabel => Kind switch
     {
-        SyncKind.Files => "文件", SyncKind.Library => "资料库", SyncKind.Connection => "设备连接",
+        SyncKind.Files => ClipboardKind == "files" ? "剪贴板 · 文件" : "文件", SyncKind.Library => "资料库", SyncKind.Connection => "设备连接",
         _ => ClipboardKind switch { "text" => "剪贴板 · 文本", "image" => "剪贴板 · 图片", _ => "剪贴板" }
     };
     public string StateLabel => Kind == SyncKind.Connection ? State switch
@@ -22,7 +22,10 @@ internal sealed record SyncActivity(string Id, SyncKind Kind, bool Incoming, str
         SyncState.Failed => "连接失败 · 将自动重试", _ => "设备未连接"
     } : State switch
     {
-        SyncState.Preparing => "正在准备", SyncState.Waiting => Incoming ? "等待你确认接收及保存位置" : "等待对方接收（最多 5 分钟）",
+        SyncState.Preparing => "正在准备",
+        SyncState.Waiting when ClipboardKind == "files" => Incoming ? "正在检查接收设置" : "等待对方检查接收设置",
+        SyncState.Completed when Incoming && ClipboardKind == "files" && Issue == SyncIssue.Clipboard => "文件已保存 · 未确认写入剪贴板",
+        SyncState.Waiting => Incoming ? "等待你确认接收及保存位置" : "等待对方接收（最多 5 分钟）",
         SyncState.Running => "传输中", SyncState.Completed => "已完成",
         SyncState.Confirming => Incoming ? "正在校验并保存" : "等待对方校验和保存",
         SyncState.Rejected => Incoming ? "未被接收 · 本机拒绝或未开启此项" : "未被接收 · 对方拒绝、暂停或保存失败",

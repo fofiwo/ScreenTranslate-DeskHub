@@ -7,7 +7,7 @@ namespace OverTranslate.Services.Lan;
 
 internal sealed record LanTrustedDevice(string Id, string Name, bool Listening, string Address, int Port,
     string PairCode, LanNode.ListenIdentity? Identity, bool Clipboard, bool Library, bool AutoReconnect,
-    DateTimeOffset LastConnected = default, string LastPeerAddress = "");
+    DateTimeOffset LastConnected = default, string LastPeerAddress = "", LanClipboardFileTypes ClipboardFiles = LanClipboardFileTypes.None);
 
 /// <summary>整个信任文件由 Windows 当前账户加密，身份私钥与配对凭据不写入明文。</summary>
 internal sealed class LanTrustedDevices(string path)

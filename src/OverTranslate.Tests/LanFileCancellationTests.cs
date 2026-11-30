@@ -31,6 +31,10 @@ public sealed class LanFileCancellationTests
             Assert.True((await LanProtocol.ReadHeaderAsync(ssl, default)).Accepted);
             using var multiplex = new LanMultiplexStream(ssl);
             await connected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(host.SupportsClipboardFiles);
+            var copied = Path.Combine(root, "copied.txt");
+            await File.WriteAllTextAsync(copied, "fixture clipboard file");
+            Assert.False(await host.SendClipboardFilesAsync([copied], default, () => true));
             var bytes = new byte[] { 7, 8, 9 };
             await LanProtocol.WriteHeaderAsync(multiplex.Files, new("file", Guid.NewGuid().ToString("N"), "legacy.bin", bytes.Length, LanProtocol.Hash(bytes)), default);
             await multiplex.Files.WriteAsync(bytes);

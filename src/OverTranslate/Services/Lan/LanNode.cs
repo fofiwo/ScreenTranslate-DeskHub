@@ -53,6 +53,8 @@ internal sealed class LanNode : IAsyncDisposable
     internal string ActivityDeviceId { get; set; } = "";
     private void RecordActivity(SyncActivity activity) => Activities?.Update(activity with { DeviceId = ActivityDeviceId });
     public bool SupportsFileOffers => _session?.FileOffers == true;
+    public bool SupportsClipboardFiles => _session?.ClipboardFiles == true;
+    internal Func<LanClipboardFileReception?>? PrepareClipboardFiles { get; set; }
     public bool SupportsReconnect => _session?.Reconnect == true;
     public Func<LanHeader, CancellationToken, Task<string?>>? ConfirmFilesAsync { get; set; }
     internal void ReportPreparationFailure(SyncKind kind, Exception exception)
@@ -210,9 +212,9 @@ internal sealed class LanNode : IAsyncDisposable
                 if (!IsLocalAddress(remote)) throw new InvalidDataException("仅接受局域网设备。");
                 var accepted = ConfirmPairAsync is { } confirm
                     && await confirm(new(name, remote.ToString()), timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
-                await LanProtocol.WriteHeaderAsync(ssl, new("paired", Name: _name, Accepted: accepted, FileOffers: true, Reconnect: true, FileCancellation: true), timeout.Token).ConfigureAwait(false);
+                await LanProtocol.WriteHeaderAsync(ssl, new("paired", Name: _name, Accepted: accepted, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true), timeout.Token).ConfigureAwait(false);
                 if (!accepted) { ssl.Dispose(); client.Dispose(); client = null; await Task.Delay(500, token).ConfigureAwait(false); continue; }
-                var session = new Session(client, ssl, hello.FileOffers, hello.Reconnect, hello.FileCancellation)
+                var session = new Session(client, ssl, hello.FileOffers, hello.Reconnect, hello.FileCancellation, hello.ClipboardFiles)
                 { PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(PairCode.Replace("-", "") + "\0" + name)) };
                 client = null;
                 await RunSessionAsync(session, name, token).ConfigureAwait(false);
@@ -268,12 +270,12 @@ internal sealed class LanNode : IAsyncDisposable
             string proof;
             try { proof = Convert.ToHexString(HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(challenge.Id))); }
             finally { CryptographicOperations.ZeroMemory(secret); }
-            await LanProtocol.WriteHeaderAsync(ssl, new("hello", Name: _name, Hash: proof, FileOffers: true, Reconnect: true, FileCancellation: true), timeout.Token).ConfigureAwait(false);
+            await LanProtocol.WriteHeaderAsync(ssl, new("hello", Name: _name, Hash: proof, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true), timeout.Token).ConfigureAwait(false);
             var response = await LanProtocol.ReadHeaderAsync(ssl, timeout.Token).ConfigureAwait(false);
             if (response.Kind != "paired" || !response.Accepted) throw new IOException("对方未接受配对。");
             var name = ValidateDeviceName(response.Name);
             runToken.ThrowIfCancellationRequested();
-            var session = new Session(client, ssl, response.FileOffers, response.Reconnect, response.FileCancellation)
+            var session = new Session(client, ssl, response.FileOffers, response.Reconnect, response.FileCancellation, response.ClipboardFiles)
             { PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(normalized + "\0" + name)) };
             _clientTask = RunSessionAsync(session, name, runToken);
         }
@@ -288,7 +290,7 @@ internal sealed class LanNode : IAsyncDisposable
         Changed?.Invoke(this, $"已连接 {name}。");
         async Task ReceiveAsync(Stream stream, int channel)
         {
-            (LanHeader Header, string Folder)? offer = null;
+            (LanHeader Header, string Folder, LanClipboardFileReception? Clipboard)? offer = null;
             while (!token.IsCancellationRequested)
             {
                 var header = await LanProtocol.ReadHeaderAsync(stream, token).ConfigureAwait(false);
@@ -312,7 +314,7 @@ internal sealed class LanNode : IAsyncDisposable
                 var activity = new SyncActivity(header.Id, isFile ? SyncKind.Files : header.Kind == "library" ? SyncKind.Library : SyncKind.Clipboard,
                     true, name, header.Kind == "file-offer" ? SyncState.Waiting : SyncState.Running,
                     isFile ? header.Name : "", Total: header.Length,
-                    ClipboardKind: header.Kind is "text" or "image" ? header.Kind : "");
+                    ClipboardKind: header.ClipboardFiles ? "files" : header.Kind is "text" or "image" ? header.Kind : "");
                 RecordActivity(activity);
                 try
                 {
@@ -322,9 +324,15 @@ internal sealed class LanNode : IAsyncDisposable
                         using var confirmation = session.BeginConfirmation(header.Id, token);
                         confirmation.CancelAfter(TimeSpan.FromMinutes(5));
                         string? folder = null;
+                        LanClipboardFileReception? clipboard = null;
                         try
                         {
-                            if (ConfirmFilesAsync is { } confirm)
+                            if (header.ClipboardFiles)
+                            {
+                                if (session.ClipboardFiles && ClipboardEnabled) clipboard = PrepareClipboardFiles?.Invoke();
+                                if (clipboard is not null) folder = _receiveFolder();
+                            }
+                            else if (ConfirmFilesAsync is { } confirm)
                                 folder = await confirm(header, confirmation.Token).WaitAsync(confirmation.Token).ConfigureAwait(false);
                             if (folder is not null) folder = LanFiles.ValidateFolder(folder);
                         }
@@ -332,7 +340,7 @@ internal sealed class LanNode : IAsyncDisposable
                         { activity = activity with { Issue = session.ConfirmationCancelled(header.Id) ? SyncIssue.None : ex is OperationCanceledException ? SyncIssue.Timeout : SyncActivityStore.IssueFor(ex) }; }
                         finally { session.EndConfirmation(); }
                         if (session.ConfirmationCancelled(header.Id)) folder = null;
-                        offer = folder is null ? null : (header, folder);
+                        offer = folder is null ? null : (header, folder, clipboard);
                         RecordActivity(activity with { State = folder is not null ? SyncState.Running : session.ConfirmationCancelled(header.Id) ? SyncState.Cancelled : SyncState.Rejected });
                         await session.WriteAsync(new("ack", header.Id, Accepted: folder is not null), null, null, token, session.FileCancellation ? 0 : 1).ConfigureAwait(false);
                         continue;
@@ -344,9 +352,11 @@ internal sealed class LanNode : IAsyncDisposable
                     {
                         Stream payload = session.FileCancellation ? new LanFileChunks(stream, header.Length) : stream;
                         if (header.Kind == "bundle" && (offer is null || offer.Value.Header.Id != header.Id
+                            || offer.Value.Header.ClipboardFiles != header.ClipboardFiles
                             || offer.Value.Header.Name != header.Name || offer.Value.Header.Length != header.Length || offer.Value.Header.Hash != header.Hash))
                             throw new InvalidDataException("文件尚未获得接收确认。");
                         var folder = header.Kind == "bundle" ? offer!.Value.Folder : _receiveFolder();
+                        var clipboardReception = offer?.Clipboard;
                         offer = null;
                         if (header.Kind == "file" && ConfirmFilesAsync is not null)
                         {
@@ -377,11 +387,29 @@ internal sealed class LanNode : IAsyncDisposable
                         {
                             RecordActivity(activity with { State = SyncState.Confirming, Completed = header.Length });
                             var archive = path;
-                            try { path = await LanBundle.ExtractAsync(archive, folder, Path.GetFileNameWithoutExtension(header.Name), receiveTimeout.Token).ConfigureAwait(false); }
+                            try
+                            {
+                                if (clipboardReception is not null && !clipboardReception.CanApply())
+                                    throw new OperationCanceledException("文件同步设置或本机剪贴板已变化。");
+                                path = await LanBundle.ExtractAsync(archive, folder, Path.GetFileNameWithoutExtension(header.Name),
+                                    receiveTimeout.Token, clipboardReception?.Types, clipboardReception?.CanApply).ConfigureAwait(false);
+                                if (clipboardReception is not null)
+                                {
+                                    activity = activity with { Folder = path };
+                                    await clipboardReception.ApplyAsync(Directory.GetFiles(path), name, receiveTimeout.Token).ConfigureAwait(false);
+                                    ClipboardNotice?.Invoke(this, $"已接收来自 {name} 的文件，可直接粘贴。");
+                                }
+                            }
+                            catch (Exception) when (clipboardReception is not null && activity.Folder.Length > 0)
+                            {
+                                applied = false;
+                                activity = activity with { Issue = SyncIssue.Clipboard };
+                                ClipboardNotice?.Invoke(this, "接收文件已保存，可从收件列表打开；本次未写入剪贴板。");
+                            }
                             catch (Exception ex) when (!token.IsCancellationRequested) { applied = false; activity = activity with { Issue = SyncActivityStore.IssueFor(ex) }; }
                             finally { File.Delete(archive); }
                         }
-                        activity = activity with { Folder = applied ? (header.Kind == "bundle" ? path : folder) : "" };
+                        activity = activity with { Folder = applied ? (header.Kind == "bundle" ? path : folder) : activity.Folder };
                         if (applied) Progress?.Invoke(this, new(Path.GetFileName(path), header.Length, header.Length, "已接收"));
                     }
                     else
@@ -433,7 +461,8 @@ internal sealed class LanNode : IAsyncDisposable
                             ClipboardNotice?.Invoke(this, "自动同步已暂停，未修改本机剪贴板。");
                         }
                     }
-                    RecordActivity(activity with { State = applied ? SyncState.Completed : activity.Issue is not (SyncIssue.None or SyncIssue.Paused) ? SyncState.Failed : SyncState.Rejected, Completed = header.Length });
+                    var savedClipboardFiles = header.ClipboardFiles && activity.Folder.Length > 0;
+                    RecordActivity(activity with { State = applied || savedClipboardFiles ? SyncState.Completed : activity.Issue is not (SyncIssue.None or SyncIssue.Paused) ? SyncState.Failed : SyncState.Rejected, Completed = header.Length });
                     await session.WriteAsync(new("ack", header.Id, Accepted: applied), null, null, token, session.FileCancellation && isFile ? 0 : channel).ConfigureAwait(false);
                 }
                 catch (LanFileCancelledException) when (session.FileCancellation && isFile)
@@ -511,25 +540,33 @@ internal sealed class LanNode : IAsyncDisposable
             throw new IOException("对方未能保存文件。");
     }
 
-    public async Task<bool> SendBundleAsync(string[] paths, CancellationToken token = default)
+    public Task<bool> SendBundleAsync(string[] paths, CancellationToken token = default) =>
+        SendBundleAsync(paths, token, false, null);
+
+    internal Task<bool> SendClipboardFilesAsync(string[] paths, CancellationToken token, Func<bool> canSend) =>
+        SendBundleAsync(paths, token, true, canSend);
+
+    private async Task<bool> SendBundleAsync(string[] paths, CancellationToken token, bool clipboardFiles, Func<bool>? canSend)
     {
         var session = _session ?? throw new InvalidOperationException("请先配对另一台电脑。");
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(token, session.Closed);
+        var label = clipboardFiles ? "剪贴板文件" : "接收文件";
         var activity = new SyncActivity(Guid.NewGuid().ToString("N"), SyncKind.Files, false, PeerName,
-            SyncState.Preparing, $"接收文件-{paths.Length}项-{DateTime.Now:yyyyMMdd-HHmmss}.zip", Sources: paths.ToArray());
+            SyncState.Preparing, $"{label}-{paths.Length}项-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
+            Sources: clipboardFiles ? null : paths.ToArray());
         RecordActivity(activity);
         try
         {
-            if (!session.FileOffers)
+            if (!session.FileOffers || clipboardFiles && !session.ClipboardFiles)
             {
                 RecordActivity(activity with { State = SyncState.Failed, Issue = SyncIssue.Unsupported });
                 return false;
             }
-            using var bundle = await LanBundle.CreateAsync(paths, preparation.Token).ConfigureAwait(false);
+            using var bundle = await LanBundle.CreateAsync(paths, preparation.Token, clipboardFiles).ConfigureAwait(false);
             await using var file = new FileStream(bundle.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, preparation.Token).ConfigureAwait(false));
             file.Position = 0;
-            return await SendAsync(session, "bundle", activity.Name, file, hash, token, activity).ConfigureAwait(false);
+            return await SendAsync(session, "bundle", activity.Name, file, hash, token, activity, canSend: canSend, clipboardFiles: clipboardFiles).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -539,7 +576,7 @@ internal sealed class LanNode : IAsyncDisposable
     }
 
     private async Task<bool> SendAsync(Session session, string kind, string name, Stream body, string hash, CancellationToken token,
-        SyncActivity? existing = null, string origin = "", Func<bool>? canSend = null)
+        SyncActivity? existing = null, string origin = "", Func<bool>? canSend = null, bool clipboardFiles = false)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(session.Closed, token);
         // 每个方向的每条逻辑通道仅允许一个待确认请求；文件和剪贴板分别排队。
@@ -557,10 +594,10 @@ internal sealed class LanNode : IAsyncDisposable
             gate.Release();
             throw new InvalidOperationException("资料库同步已暂停，未发送排队内容。");
         }
-        var header = new LanHeader(kind, existing?.Id ?? Guid.NewGuid().ToString("N"), name, body.Length, hash, Origin: origin);
+        var header = new LanHeader(kind, existing?.Id ?? Guid.NewGuid().ToString("N"), name, body.Length, hash, Origin: origin, ClipboardFiles: clipboardFiles);
         var activity = existing ?? new SyncActivity(header.Id, isFile ? SyncKind.Files : kind == "library" ? SyncKind.Library : SyncKind.Clipboard,
             false, PeerName, SyncState.Running, isFile ? name : "");
-        activity = activity with { Total = body.Length, ClipboardKind = kind is "text" or "image" ? kind : "" };
+        activity = activity with { Total = body.Length, ClipboardKind = clipboardFiles ? "files" : kind is "text" or "image" ? kind : "" };
         var completed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.Pending[header.Id] = completed;
         var safeCancellation = false;
@@ -675,7 +712,7 @@ internal sealed class LanNode : IAsyncDisposable
         await StopAsync(true).ConfigureAwait(false);
     }
 
-    private sealed class Session(TcpClient client, SslStream stream, bool fileOffers, bool reconnect, bool fileCancellation) : IDisposable
+    private sealed class Session(TcpClient client, SslStream stream, bool fileOffers, bool reconnect, bool fileCancellation, bool clipboardFiles) : IDisposable
     {
         public string PeerKey { get; init; } = "";
         public bool FileCancellation { get; } = fileCancellation;
@@ -706,6 +743,7 @@ internal sealed class LanNode : IAsyncDisposable
         public bool Reconnect { get; } = reconnect;
         public string PeerAddress { get; } = client.Client.RemoteEndPoint?.ToString() ?? "";
         public bool FileOffers { get; } = fileOffers;
+        public bool ClipboardFiles { get; } = clipboardFiles;
         private readonly SemaphoreSlim _writeGate = new(1, 1);
         private readonly SemaphoreSlim _fileWriteGate = new(1, 1);
         private readonly SemaphoreSlim _libraryWriteGate = new(1, 1);

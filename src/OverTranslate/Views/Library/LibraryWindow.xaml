@@ -70,15 +70,76 @@
    <Setter Property="FontSize" Value="14"/><Setter Property="TextBlock.LineHeight" Value="24"/>
   </Style>
   <Style TargetType="ComboBox" BasedOn="{StaticResource ModernComboBox}">
-   <Setter Property="MinHeight" Value="34"/><Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/>
-   <Setter Property="ItemTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="EditablePlatform" TargetType="ComboBox">
-   <Setter Property="Height" Value="34"/><Setter Property="FontFamily" Value="{DynamicResource AppFont}"/><Setter Property="FontSize" Value="13"/>
-   <Setter Property="VerticalContentAlignment" Value="Center"/>
-   <Setter Property="Background" Value="{DynamicResource AppInputBg}"/><Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource AppInputBorder}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="8,0"/>
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="MaxDropDownHeight" Value="308"/>
    <Setter Property="FocusVisualStyle" Value="{StaticResource ProductFocus}"/>
+   <Setter Property="ItemTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Setter.Value></Setter>
+   <Setter Property="ItemContainerStyle">
+    <Setter.Value>
+     <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
+      <Setter Property="Template">
+       <Setter.Value>
+        <ControlTemplate TargetType="ComboBoxItem">
+         <Border x:Name="Option" Background="Transparent" Margin="4,1" Padding="8,0" MinHeight="32" CornerRadius="5">
+          <Grid>
+           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20"/></Grid.ColumnDefinitions>
+           <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0"/>
+           <TextBlock x:Name="Check" Grid.Column="1" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                      Foreground="{DynamicResource AppAccent}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Hidden"/>
+          </Grid>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsSelected" Value="True">
+           <Setter TargetName="Option" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
+           <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+          </Trigger>
+          <Trigger Property="IsHighlighted" Value="True">
+           <Setter TargetName="Option" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value>
+      </Setter>
+     </Style>
+    </Setter.Value>
+   </Setter>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ComboBox">
+      <Grid>
+       <ToggleButton Template="{StaticResource ComboBoxToggleTemplate}" Focusable="False" ClickMode="Press"
+                     IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+       <ContentPresenter x:Name="Selection" Margin="10,0,28,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                         Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                         ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="4,2,27,2" Padding="6,0"
+                Foreground="{TemplateBinding Foreground}" Background="{TemplateBinding Background}" BorderThickness="0"
+                FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+       <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" IsOpen="{TemplateBinding IsDropDownOpen}"
+              AllowsTransparency="True" Focusable="False">
+        <Border Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="336"
+                MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="{DynamicResource AppSurfaceBg}"
+                BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" CornerRadius="8" Padding="0,4">
+         <ScrollViewer CanContentScroll="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+         </ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
+        <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
   <Style TargetType="PasswordBox">
    <Setter Property="Height" Value="34"/><Setter Property="Padding" Value="9,0"/><Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -88,15 +149,26 @@
   </Style>
   <Style TargetType="CheckBox" BasedOn="{StaticResource ModernCheckBox}"/>
   <Style x:Key="LibraryRow" TargetType="ListBoxItem" BasedOn="{StaticResource ProductListItem}">
-   <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="6,2,6,4"/>
+   <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="6,1"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
    <Setter Property="FontWeight" Value="Normal"/>
   </Style>
   <Style x:Key="SelectedDetail" TargetType="Border">
    <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/><Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="CornerRadius" Value="10"/><Setter Property="Margin" Value="12,0,0,0"/>
-   <Setter Property="Padding" Value="18,12"/>
+   <Setter Property="Padding" Value="20,16,20,12"/>
    <Style.Triggers><Trigger Property="DataContext" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+  </Style>
+  <Style x:Key="LibraryListPane" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource AppHeaderBg}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
+   <Setter Property="BorderThickness" Value="0,0,1,0"/>
+   <Setter Property="CornerRadius" Value="9,0,0,9"/>
+  </Style>
+  <Style x:Key="LibraryWorkspace" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="10"/>
   </Style>
   <DataTemplate x:Key="DetailTag"><Border Background="{DynamicResource AppHeaderBg}" Padding="7,2" Margin="0,0,6,4" CornerRadius="3"><TextBlock Text="{Binding}" Style="{StaticResource LibraryMeta}" MaxWidth="180" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/></Border></DataTemplate>
   <DataTemplate x:Key="CategoryChoiceTemplate"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/></DataTemplate>
@@ -125,38 +197,80 @@
   <TabControl x:Name="Tabs" Grid.Row="2" SelectionChanged="Tabs_Changed" BorderThickness="0" Background="{DynamicResource AppWindowBg}" TabStripPlacement="Top" Padding="0" KeyboardNavigation.TabNavigation="Continue">
    <TabItem Header="提示词" Style="{StaticResource ProductTab}">
     <Grid Margin="0,12,0,0" TextElement.Foreground="{DynamicResource AppTextPrimary}" TextElement.FontWeight="Normal"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-     <Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <DockPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="搜索" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AppTextPrimary}"/><TextBox x:Name="PromptSearch" Style="{StaticResource Field}" FontSize="14" Height="36" TextChanged="PromptSearch_Changed" ToolTip="搜索标题、描述、正文和标签" AutomationProperties.Name="搜索提示词"/></DockPanel>
 
       <Button x:Name="ClassifyAllButton" Grid.Column="1" Content="AI 分类整理" Style="{StaticResource SmallButton}" Click="ClassifyAll_Click"/>
       <Button Grid.Column="2" Content="新建提示词" Style="{StaticResource SmallButton}" Foreground="{DynamicResource AppAccent}" Click="NewPrompt_Click"/>
      </Grid>
-     <StackPanel Grid.Row="1" Margin="0,0,0,8">
-      <DockPanel Margin="0,0,0,5">
-       <Button x:Name="MoreCategoriesButton" DockPanel.Dock="Right" Content="更多分类" Style="{StaticResource QuietButton}" Click="MoreCategories_Click" Visibility="Collapsed"/>
-       <ListBox x:Name="CategoryTabs" SelectionChanged="CategoryTabs_Changed" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource FilterTag}" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="按主要任务分类"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" MaxWidth="100" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/></DataTemplate></ListBox.ItemTemplate><ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel></ListBox>
+     <Grid Grid.Row="1" Margin="0,0,0,16">
+      <Grid.Resources>
+       <Style x:Key="ExpandedTagFilters" TargetType="FrameworkElement">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=TagFilterToggle}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+       </Style>
+      </Grid.Resources>
+      <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="336"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <TextBlock Text="分类" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <ComboBox x:Name="CategoryFilter" Grid.Column="1" VerticalAlignment="Top" SelectionChanged="CategoryFilter_Changed"
+                ItemTemplate="{StaticResource CategoryChoiceTemplate}" TextSearch.TextPath="Label" AutomationProperties.Name="筛选提示词分类"/>
+      <ToggleButton x:Name="TagFilterToggle" Grid.Column="2" MinWidth="112" Margin="8,0,0,0"
+                    Foreground="{DynamicResource AppTextPrimary}" FocusVisualStyle="{StaticResource ProductFocus}"
+                    AutomationProperties.Name="显示或隐藏细分标签" ToolTip="匹配任一已选标签">
+       <ToggleButton.Template>
+        <ControlTemplate TargetType="ToggleButton">
+         <Border x:Name="Surface" Background="{DynamicResource AppInputBg}" BorderBrush="{DynamicResource AppInputBorder}"
+                 BorderThickness="1" CornerRadius="6" Padding="9,0">
+          <DockPanel>
+           <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource AppTextSecondary}"
+                 StrokeThickness="1.5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+           <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+          </DockPanel>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True">
+           <Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
+           <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AppInputFocusBorder}"/>
+           <Setter TargetName="Chevron" Property="Data" Value="M0,4 L4,0 L8,4"/>
+          </Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </ToggleButton.Template>
+       <TextBlock x:Name="TagFilterLabel" Text="细分标签"/>
+      </ToggleButton>
+      <DockPanel Grid.Column="3" Margin="8,0,0,0" Style="{StaticResource ExpandedTagFilters}">
+       <Button DockPanel.Dock="Right" Content="清除标签" Style="{StaticResource QuietButton}" Click="ClearTags_Click" Margin="8,0,0,0"/>
+       <TextBox x:Name="TagSearch" Style="{StaticResource Field}" TextChanged="TagSearch_Changed" AutomationProperties.Name="搜索标签" ToolTip="搜索细分标签"/>
       </DockPanel>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <TextBlock x:Name="CategoryScope" Style="{StaticResource LibraryMeta}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="2,2,16,0"/>
-     <Expander Grid.Column="1" Header="细分标签 · 匹配任一已选标签" Foreground="{DynamicResource AppTextSecondary}" MaxWidth="460">
-      <StackPanel Margin="0,8,0,0">
-       <DockPanel><Button DockPanel.Dock="Right" Content="清除筛选" Style="{StaticResource QuietButton}" Click="ClearTags_Click" Margin="8,0,0,0"/><TextBox x:Name="TagSearch" Style="{StaticResource Field}" TextChanged="TagSearch_Changed" AutomationProperties.Name="搜索标签"/></DockPanel>
-       <ListBox x:Name="TagFilters" MaxHeight="88" SelectionMode="Multiple" SelectionChanged="TagFilters_Changed" BorderThickness="0" Background="Transparent" Margin="0,6,0,0" ItemContainerStyle="{StaticResource FilterTag}"><ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel></ListBox>
-      </StackPanel>
-     </Expander>
+      <ListBox x:Name="TagFilters" Grid.Row="1" Grid.ColumnSpan="4" MaxHeight="38"
+               Style="{StaticResource ExpandedTagFilters}" SelectionMode="Multiple" SelectionChanged="TagFilters_Changed"
+               BorderThickness="0" Background="Transparent" Margin="0,6,0,0" ItemContainerStyle="{StaticResource FilterTag}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+               AutomationProperties.Name="细分标签，匹配任一已选标签">
+       <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+       <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" MaxWidth="184" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
       </Grid>
-     </StackPanel>
-     <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="290"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-      <Border Background="{DynamicResource AppListBg}" CornerRadius="10">
-       <Grid><Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition/></Grid.RowDefinitions>
+     <Border Grid.Row="2" Style="{StaticResource LibraryWorkspace}">
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" MaxWidth="360"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+      <Border Style="{StaticResource LibraryListPane}">
+       <Grid><Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
         <Border Background="{DynamicResource AppHeaderBg}" Padding="12,0"><DockPanel><Button x:Name="SearchAllPrompts" DockPanel.Dock="Right" Content="搜索全部" Style="{StaticResource QuietButton}" Height="26" Click="SearchAllPrompts_Click" Visibility="Collapsed"/><TextBlock x:Name="PromptCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
-        <ListBox x:Name="PromptList" Grid.Row="1" SelectionChanged="PromptList_SelectionChanged" PreviewMouseLeftButtonUp="PromptList_PreviewMouseLeftButtonUp" PreviewKeyDown="PromptList_KeyDown" BorderThickness="0" Background="{DynamicResource AppListBg}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.ScrollChanged="Prompts_ScrollChanged" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource LibraryRow}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="提示词列表：单击复制，方向键查看详情，Enter 复制">
+        <ListBox x:Name="PromptList" Grid.Row="1" SelectionChanged="PromptList_SelectionChanged" PreviewMouseLeftButtonUp="PromptList_PreviewMouseLeftButtonUp" PreviewKeyDown="PromptList_KeyDown" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.ScrollChanged="Prompts_ScrollChanged" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource LibraryRow}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="提示词列表：单击复制，方向键查看详情，Enter 复制">
          <ListBox.ItemTemplate><DataTemplate>
-          <Grid Height="50" Margin="12,0,8,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid Height="52" Margin="12,0,8,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock Text="{Binding Title}" Style="{StaticResource LibraryListTitle}" ToolTip="{Binding Title}"/><TextBlock Style="{StaticResource LibraryListSummary}" ToolTip="{Binding ListSummary}"><Run Text="{Binding CategoryLabel, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ListSummary, Mode=OneWay}"/></TextBlock></StackPanel>
            <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <Button Content="复制" Style="{StaticResource QuietButton}" Foreground="{DynamicResource AppAccent}" Tag="{Binding}" Click="CopyPrompt_Click" ToolTip="{Binding Title, StringFormat=复制完整提示词：{0}}"/>
-            <TextBlock Text="{Binding CopyCount, StringFormat=已复制 {0} 次}" Style="{StaticResource LibraryMeta}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding CopyCount, StringFormat=已复制 {0} 次}" HorizontalAlignment="Center">
+             <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource LibraryMeta}">
+               <Style.Triggers><DataTrigger Binding="{Binding CopyCount}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+              </Style>
+             </TextBlock.Style>
+            </TextBlock>
            </StackPanel>
           </Grid>
          </DataTemplate></ListBox.ItemTemplate>
@@ -169,12 +283,26 @@
         <ScrollViewer x:Name="PromptHeader" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
          <StackPanel Margin="0,0,0,10">
          <TextBlock Text="{Binding Title}" Style="{StaticResource LibraryDetailTitle}" ToolTip="{Binding Title}"/>
-         <TextBlock Text="{Binding Description}" Style="{StaticResource LibraryDescription}" MaxHeight="66" TextTrimming="CharacterEllipsis" Margin="0,7,0,10" ToolTip="{Binding Description}"/>
+         <TextBlock Text="{Binding Description}" MaxHeight="66" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}">
+          <TextBlock.Style>
+           <Style TargetType="TextBlock" BasedOn="{StaticResource LibraryDescription}">
+            <Setter Property="Margin" Value="0,6,0,8"/>
+            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+           </Style>
+          </TextBlock.Style>
+         </TextBlock>
           <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource DetailTag}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
          </StackPanel>
         </ScrollViewer>
         <StackPanel x:Name="PromptCategoryArea" Grid.Row="1" SizeChanged="PromptDetail_SizeChanged">
-         <Grid Margin="0,0,0,6"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="主要分类" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox x:Name="PromptCategoryBox" Grid.Column="1" ItemTemplate="{StaticResource CategoryChoiceTemplate}" SelectionChanged="PromptCategoryBox_Changed" MaxWidth="180" HorizontalAlignment="Left" AutomationProperties.Name="主要分类"/><Button x:Name="SuggestedCategoryButton" Grid.Column="2" Content="查看新分类建议" Style="{StaticResource QuietButton}" Margin="8,0,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="ReviewSuggestedCategory_Click" ToolTip="查看分类边界、修改名称并确认加入目录"/></Grid>
+         <Grid Margin="0,0,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="208"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Text="所属分类" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <ComboBox x:Name="PromptCategoryBox" Grid.Column="1" ItemTemplate="{StaticResource CategoryChoiceTemplate}" TextSearch.TextPath="Label"
+                    SelectionChanged="PromptCategoryBox_Changed" AutomationProperties.Name="修改提示词所属分类"
+                    ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}"/>
+          <Button x:Name="SuggestedCategoryButton" Grid.Column="2" Content="查看新分类建议" Style="{StaticResource QuietButton}" Margin="8,0,0,0"
+                  HorizontalAlignment="Left" Visibility="Collapsed" Click="ReviewSuggestedCategory_Click" ToolTip="查看分类边界、修改名称并确认加入目录"/>
+         </Grid>
          <TextBlock x:Name="PromptCategoryStatus" Style="{StaticResource LibraryMeta}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
         <TextBox x:Name="PromptPreview" Grid.Row="2" Text="{Binding Content, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8" BorderThickness="0" Background="{DynamicResource AppHeaderBg}" Foreground="{DynamicResource AppTextPrimary}" FontFamily="{DynamicResource AppFont}" FontSize="15" FontWeight="Normal" TextBlock.LineHeight="26" TextBlock.LineStackingStrategy="BlockLineHeight" AutomationProperties.Name="完整提示词正文，可选中文字"/>
@@ -182,12 +310,13 @@
          <TextBlock x:Name="PromptCopyFeedback" Style="{StaticResource LibraryMeta}" Text="单击复制 · ↑↓ 查看详情 · Enter 复制" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
          <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel Orientation="Horizontal"><Button Content="AI 整理与分类" Style="{StaticResource QuietButton}" Tag="{Binding}" Click="Summarize_Click" ToolTip="整理标题、描述、标签并分类；失败可在此重试，正文不变"/><Button Content="编辑" Style="{StaticResource QuietButton}" Tag="{Binding}" Click="EditPrompt_Click"/><Button Content="删除" Style="{StaticResource DeleteButton}" Tag="{Binding}" Click="DeletePrompt_Click"/></StackPanel>
-          <Button x:Name="PromptCopyButton" Grid.Column="1" Content="复制全文" Style="{StaticResource SmallButton}" Foreground="{DynamicResource AppAccent}" Tag="{Binding}" Click="CopyPrompt_Click"/>
+          <Button x:Name="PromptCopyButton" Grid.Column="1" Content="复制全文" Style="{StaticResource AccentButton}" Height="34" Padding="16,0" Tag="{Binding}" Click="CopyPrompt_Click"/>
          </Grid>
         </Grid>
        </Grid>
       </Border>
      </Grid>
+     </Border>
     </Grid>
    </TabItem>
    <TabItem Header="模型资料" Style="{StaticResource ProductTab}">
@@ -196,11 +325,12 @@
       <DockPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="搜索" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AppTextPrimary}"/><TextBox x:Name="ModelSearch" Style="{StaticResource Field}" FontSize="14" Height="36" TextChanged="ModelSearch_Changed" AutomationProperties.Name="搜索模型资料" ToolTip="搜索平台、地址、模型 ID 和备注"/></DockPanel>
       <Button Grid.Column="1" Content="新增连接资料" Style="{StaticResource SmallButton}" Foreground="{DynamicResource AppAccent}" Click="NewModel_Click"/>
      </Grid>
-     <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="290"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-      <Border Background="{DynamicResource AppListBg}" CornerRadius="10">
-       <Grid><Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition/></Grid.RowDefinitions>
+     <Border Grid.Row="1" Style="{StaticResource LibraryWorkspace}">
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" MaxWidth="360"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+      <Border Style="{StaticResource LibraryListPane}">
+       <Grid><Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
         <Border Background="{DynamicResource AppHeaderBg}" Padding="12,0"><DockPanel LastChildFill="True"><TextBlock Text="拖拽排序" DockPanel.Dock="Right" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center" Margin="8,0,0,0"/><TextBlock x:Name="ModelCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
-        <ListBox x:Name="ModelList" Grid.Row="1" ItemContainerStyle="{StaticResource LibraryRow}" SelectionChanged="ModelList_SelectionChanged" HorizontalContentAlignment="Stretch" BorderThickness="0" Background="{DynamicResource AppListBg}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="模型连接资料列表" AutomationProperties.HelpText="按住条目拖动，松开后自动保存顺序" AllowDrop="True" PreviewMouseLeftButtonDown="ModelList_PreviewMouseLeftButtonDown" PreviewMouseMove="ModelList_PreviewMouseMove" PreviewMouseLeftButtonUp="ModelList_PreviewMouseLeftButtonUp" DragOver="ModelList_DragOver" DragLeave="ModelList_DragLeave" Drop="ModelList_Drop">
+        <ListBox x:Name="ModelList" Grid.Row="1" ItemContainerStyle="{StaticResource LibraryRow}" SelectionChanged="ModelList_SelectionChanged" HorizontalContentAlignment="Stretch" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="模型连接资料列表" AutomationProperties.HelpText="按住条目拖动，松开后自动保存顺序" AllowDrop="True" PreviewMouseLeftButtonDown="ModelList_PreviewMouseLeftButtonDown" PreviewMouseMove="ModelList_PreviewMouseMove" PreviewMouseLeftButtonUp="ModelList_PreviewMouseLeftButtonUp" DragOver="ModelList_DragOver" DragLeave="ModelList_DragLeave" Drop="ModelList_Drop">
          <ListBox.ItemTemplate><DataTemplate>
           <Grid Height="58" Margin="12,0"><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
            <TextBlock Text="⠿" Foreground="{DynamicResource AppTextSecondary}" VerticalAlignment="Center" Cursor="SizeAll" ToolTip="按住拖动以排序"/>
@@ -239,6 +369,7 @@
        </Grid>
       </Border>
      </Grid>
+     </Border>
     </Grid>
    </TabItem>
   </TabControl>
@@ -249,8 +380,13 @@
    </Border>
    <Button x:Name="QuickCloseButton" Grid.Column="2" Width="32" Height="32" Margin="0" Content="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Style="{StaticResource QuietButton}" Padding="0" Click="QuickClose_Click" ToolTip="关闭（Esc）" AutomationProperties.Name="关闭资料库"/>
   </Grid>
-  <Border Grid.Row="3" Padding="10,5" Margin="0,8,0,0" Background="{DynamicResource AppHeaderBg}" CornerRadius="4">
-   <TextBlock x:Name="Status" Text="先选任务分类，单击复制；↑↓ 查看详情，按钮或 Enter 复制。" Style="{StaticResource LibraryMeta}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MinHeight="18" AutomationProperties.LiveSetting="Polite"/>
+  <Border Grid.Row="3" Padding="0,5,0,0" Margin="0,4,0,0">
+   <Border.Style>
+    <Style TargetType="Border">
+     <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Status}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+    </Style>
+   </Border.Style>
+   <TextBlock x:Name="Status" Style="{StaticResource LibraryMeta}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MinHeight="18" AutomationProperties.LiveSetting="Polite"/>
   </Border>
   <Border x:Name="SaveNotice" Grid.RowSpan="4" Panel.ZIndex="1" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="680" Margin="24,4,24,0" Padding="16,12" Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppSuccess}" BorderThickness="1" CornerRadius="6">
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -286,7 +422,7 @@
      </StackPanel>
      <StackPanel x:Name="ModelEditor" Visibility="Collapsed">
       <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="20"/><ColumnDefinition Width="180"/></Grid.ColumnDefinitions>
-       <StackPanel><TextBlock Text="平台" Style="{StaticResource LibraryLabel}"/><ComboBox x:Name="PlatformBox" Style="{StaticResource EditablePlatform}" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="Platform_Changed" LostKeyboardFocus="Platform_LostFocus" AutomationProperties.Name="平台名称" ToolTip="可直接输入自定义平台名称"/></StackPanel>
+       <StackPanel><TextBlock Text="平台" Style="{StaticResource LibraryLabel}"/><ComboBox x:Name="PlatformBox" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="Platform_Changed" LostKeyboardFocus="Platform_LostFocus" AutomationProperties.Name="平台名称" ToolTip="可直接输入自定义平台名称"/></StackPanel>
        <StackPanel Grid.Column="2"><TextBlock Text="模型类型" Style="{StaticResource LibraryLabel}"/><ComboBox x:Name="TypeBox" SelectedValuePath="Key" SelectionChanged="Type_Changed" AutomationProperties.Name="模型类型"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Value}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
       </Grid>
       <TextBlock x:Name="PlatformHint" Style="{StaticResource ProductHint}" Margin="0,10,0,0"/>
