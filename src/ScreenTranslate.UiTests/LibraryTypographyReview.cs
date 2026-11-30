@@ -12,6 +12,7 @@ public sealed partial class ScreenTranslateShellTests
 {
     private static void VerifyLibraryTypography(string directory)
     {
+        VerifyLibraryWorkspaceCorners(directory);
         var store = new LibraryStore(System.IO.Path.Combine(directory, "typography", "library.json"));
         const string title = "跨语言字体与阅读层级 · WPF UI";
         const string finalLine = "最后一行：中文 English 日本語 한국어 😀 gypÁÉ";
@@ -158,6 +159,30 @@ public sealed partial class ScreenTranslateShellTests
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
         using var output = System.IO.File.Create(System.IO.Path.Combine(AppContext.BaseDirectory, "ui-evidence", name + ".png"));
         encoder.Save(output);
+    }
+
+    private static void VerifyLibraryWorkspaceCorners(string directory)
+    {
+        var store = new LibraryStore(System.IO.Path.Combine(directory, "corners", "library.json"));
+        var window = new LibraryWindow(store, copy: _ => { })
+        { Left = -10000, Top = -10000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+        try
+        {
+            var tabs = (TabControl)window.FindName("Tabs");
+            foreach (var (index, name) in new[] { (0, "PromptWorkspace"), (1, "ModelWorkspace") })
+            {
+                tabs.SelectedIndex = index;
+                Render(window, $"library-frame-empty-{index}", 880, 580);
+                var frame = Assert.IsType<Border>(window.FindName(name));
+                var columns = Assert.IsType<Grid>(frame.Child);
+                var listPane = Assert.IsType<Border>(columns.Children[0]);
+                var listGrid = Assert.IsType<Grid>(listPane.Child);
+                Assert.Equal(new Thickness(2), frame.BorderThickness);
+                Assert.Null(listPane.Background);
+                Assert.Null(Assert.IsType<Border>(listGrid.Children[0]).Background);
+            }
+        }
+        finally { window.CloseForTests(); }
     }
 
     private static double Contrast(Color a, Color b)

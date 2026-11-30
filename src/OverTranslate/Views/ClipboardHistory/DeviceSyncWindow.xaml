@@ -16,7 +16,7 @@
    <TextBlock Text="多台可同时在线 · 同步开关按设备生效 · 文件发送时单独选择接收方" Foreground="{DynamicResource AppTextSecondary}" TextWrapping="Wrap"/>
    <TextBlock x:Name="WarningText" Style="{StaticResource ProductInlineError}" AutomationProperties.LiveSetting="Polite"/>
   </StackPanel>
-  <Grid Grid.Row="2"><ListBox x:Name="DeviceList" SelectionChanged="Selection_Changed" Background="{DynamicResource AppHeaderBg}" Foreground="{DynamicResource AppTextPrimary}" BorderThickness="0" ItemContainerStyle="{StaticResource ProductListItem}" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="已保存与当前连接设备">
+  <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="5" Margin="0"><Grid><ListBox x:Name="DeviceList" SelectionChanged="Selection_Changed" Background="{DynamicResource AppHeaderBg}" Foreground="{DynamicResource AppTextPrimary}" BorderThickness="0" ItemContainerStyle="{StaticResource ProductListItem}" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="已保存与当前连接设备">
    <ListBox.ItemTemplate><DataTemplate><StackPanel>
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,16,0"/>
@@ -33,7 +33,7 @@
     <TextBlock Text="{Binding LastResult}" TextWrapping="Wrap" Margin="0,8,0,0"/>
     <TextBlock Text="{Binding LastConnectedLabel}" Style="{StaticResource ProductHint}" Margin="0,2,0,0"/>
    </StackPanel></DataTemplate></ListBox.ItemTemplate>
-  </ListBox><TextBlock x:Name="EmptyHint" Text="还没有设备，点击“添加设备”完成首次配对。" Style="{StaticResource ProductHint}" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+  </ListBox><TextBlock x:Name="EmptyHint" Text="还没有设备，点击“添加设备”完成首次配对。" Style="{StaticResource ProductHint}" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid></Border>
   <StackPanel Grid.Row="3" Margin="0,16,0,0">
    <TextBlock Text="启动后自动重连已记住的设备；手动断开会暂停重连。地址变化或信任失效时可重新配对。" TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" Margin="0,0,0,10"/>
    <WrapPanel>

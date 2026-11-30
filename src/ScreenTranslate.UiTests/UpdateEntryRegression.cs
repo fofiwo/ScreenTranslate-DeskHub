@@ -87,6 +87,21 @@ public sealed partial class ScreenTranslateShellTests
             tray = new TrayMenuWindow();
             var trayButton = (Button)tray.FindName("UpdateTrayButton");
             Assert.Equal("发现新版 v9.9.9-test", trayButton.Content);
+            Render(tray, "tray-menu-icons", 236, 344);
+            var entries = Visuals<Button>((FrameworkElement)tray.Content);
+            Assert.Equal(8, entries.Count());
+            Assert.All(entries, entry =>
+            {
+                var icon = Assert.IsType<TextBlock>(entry.Template.FindName("MenuIcon", entry));
+                Assert.False(string.IsNullOrWhiteSpace(icon.Text));
+                Assert.Equal(22, icon.ActualWidth);
+            });
+            var openEntry = Assert.IsType<Button>(tray.FindName("OpenWindowBtn"));
+            var openIcon = Assert.IsType<TextBlock>(openEntry.Template.FindName("MenuIcon", openEntry));
+            tray.SetRealtimeRunning(true);
+            Assert.Equal("\uE8A7", openIcon.Text);
+            tray.SetRealtimeRunning(false);
+            Assert.Equal("\uE737", openIcon.Text);
             CheckAgain(trayButton);
             Assert.Single(Application.Current.Windows.OfType<UpdateWindow>());
 

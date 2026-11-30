@@ -8,11 +8,14 @@
  <Border Background="{DynamicResource AppWindowBg}">
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <Grid>
-    <TextBlock Text="设备与同步" FontSize="12" Foreground="{DynamicResource AppTextSecondary}" VerticalAlignment="Center" Margin="20,0,0,0"/>
-    <Button x:Name="CloseButton" HorizontalAlignment="Right" Style="{StaticResource WindowCloseButton}" Content="&#xE8BB;"
+   <Border x:Name="CaptionBand" Style="{StaticResource ProductCaptionBand}"><Grid>
+    <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+     <Border Style="{StaticResource ProductBrandBadge}"><TextBlock Text="S" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource ProductNavy}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+     <TextBlock Text="设备与同步" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ProductPaper}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+    </StackPanel>
+    <Button x:Name="CloseButton" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource WindowCloseButton}" Content="&#xE8BB;"
      Click="Later_Click" ToolTip="下次启动时再询问" AutomationProperties.Name="关闭，下次再询问" WindowChrome.IsHitTestVisibleInChrome="True"/>
-   </Grid>
+   </Grid></Border>
    <ScrollViewer Background="{DynamicResource AppSurfaceBg}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="28,18,28,16">
      <TextBlock Text="在自己的电脑间同步" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -29,7 +32,7 @@
       <StackPanel Grid.Column="1"><TextBlock Text="提示词与模型库" FontSize="15" FontWeight="SemiBold"/>
        <TextBlock Text="双向同步资料与修改，模型配置包括 API Key" Style="{StaticResource ProductHint}" Margin="0,4,0,0"/></StackPanel>
      </Grid>
-     <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="8" Padding="16">
+     <Border Style="{StaticResource CardBorder}" Background="{DynamicResource AppInfoBg}" Padding="16" Margin="0">
       <StackPanel>
        <TextBlock Text="只与自己的可信电脑配对" FontWeight="SemiBold" TextWrapping="Wrap"/>
        <TextBlock Text="开始后会生成本机地址和配对码。在另一台电脑输入，再回到本机确认，即可开始同步。" Style="{StaticResource ProductHint}" Margin="0,6,0,0"/>
@@ -38,7 +41,7 @@
      <TextBlock Text="以后可从主窗口左下角的“设备与同步”更改。" Style="{StaticResource ProductHint}" Margin="0,16,0,0"/>
     </StackPanel>
    </ScrollViewer>
-   <Border Grid.Row="2" Background="{DynamicResource AppWindowBg}" Padding="28,16,28,20">
+   <Border Grid.Row="2" Background="{DynamicResource AppWindowBg}" BorderBrush="{DynamicResource AppBorder}" BorderThickness="0,2,0,0" Padding="28,16,28,20">
     <StackPanel>
      <TextBlock x:Name="ErrorText" Visibility="Collapsed" Text="同步设置未完成，请检查目录权限后重试。也可稍后从“设备与同步”开启。"
       Style="{StaticResource ProductHint}" Foreground="{DynamicResource AppError}" Margin="0,0,0,12" AutomationProperties.LiveSetting="Assertive"/>

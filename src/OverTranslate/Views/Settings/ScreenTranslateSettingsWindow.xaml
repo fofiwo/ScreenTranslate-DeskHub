@@ -7,6 +7,6 @@
         Style="{StaticResource ProductToolWindow}" Background="{DynamicResource AppSurfaceBg}">
     <DockPanel LastChildFill="True" Background="{DynamicResource AppSurfaceBg}">
         <controls:ToolWindowHeader DockPanel.Dock="Top"/>
-        <local:OcrSettingsPage x:Name="Page"/>
+        <local:OcrSettingsPage x:Name="Page" Margin="24,0,12,0"/>
     </DockPanel>
 </Window>

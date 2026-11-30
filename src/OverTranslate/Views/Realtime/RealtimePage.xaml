@@ -632,8 +632,8 @@
                                         <Border x:Name="TextColorSwatch"
                                                 Width="20" Height="20"
                                                 CornerRadius="3"
-                                                BorderThickness="1"
-                                                BorderBrush="{DynamicResource AppBorder}"
+                                                BorderThickness="2"
+                                                BorderBrush="{DynamicResource ProductInk}"
                                                 VerticalAlignment="Center"/>
                                         <TextBlock x:Name="TextColorValue"
                                                    VerticalAlignment="Center"
@@ -722,8 +722,8 @@
                                             <Border x:Name="ScrimColorSwatch"
                                                     Width="20" Height="20"
                                                     CornerRadius="3"
-                                                    BorderThickness="1"
-                                                    BorderBrush="{DynamicResource AppBorder}"
+                                                    BorderThickness="2"
+                                                    BorderBrush="{DynamicResource ProductInk}"
                                                     VerticalAlignment="Center"/>
                                             <TextBlock x:Name="ScrimColorValue"
                                                        VerticalAlignment="Center"
@@ -853,8 +853,8 @@
                                         <Border x:Name="BorderColorSwatch"
                                                 Width="20" Height="20"
                                                 CornerRadius="3"
-                                                BorderThickness="1"
-                                                BorderBrush="{DynamicResource AppBorder}"
+                                                BorderThickness="2"
+                                                BorderBrush="{DynamicResource ProductInk}"
                                                 VerticalAlignment="Center"/>
                                         <TextBlock x:Name="BorderColorValue"
                                                    VerticalAlignment="Center"

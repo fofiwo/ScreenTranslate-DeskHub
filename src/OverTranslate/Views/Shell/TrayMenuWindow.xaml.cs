@@ -124,9 +124,9 @@ public partial class TrayMenuWindow : Window
 
     public void SetRealtimeRunning(bool running)
     {
-        OpenWindowLabel.Text = LocalizationService.Get(
+        OpenWindowBtn.Content = LocalizationService.Get(
             running ? "S.Tray.RealtimeWindow" : "S.Tray.OpenWindow");
-        OpenWindowIcon.Text = running ? PinIcon : WindowIcon;
+        OpenWindowBtn.Tag = running ? PinIcon : WindowIcon;
     }
 
     private void OpenWindowBtn_Click(object sender, RoutedEventArgs e)

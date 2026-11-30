@@ -17,9 +17,8 @@
   <TextBlock x:Name="ConnectionStatus" Text="尚未连接" Margin="0,16,0,20" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
   <CheckBox x:Name="RememberDeviceBox" Content="记住此设备，启动后自动重连（使用 Windows 账户加密保存）" Style="{StaticResource ModernCheckBox}" IsChecked="True" Checked="RememberDevice_Changed" Unchecked="RememberDevice_Changed" Margin="0,0,0,14"/>
   <Grid>
-   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-   <Border Grid.Column="1" Width="1" Background="{DynamicResource AppBorder}"/>
-   <StackPanel>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0"><StackPanel>
     <TextBlock Text="本机发起" FontSize="17" FontWeight="SemiBold"/>
     <TextBlock Text="生成信息，发给另一台电脑" Margin="0,6,0,16" Foreground="{DynamicResource AppTextSecondary}"/>
     <TextBlock Text="本机网络地址" Margin="0,0,0,6"/>
@@ -32,11 +31,11 @@
     </Grid>
     <TextBlock x:Name="LocalAddressStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
                Foreground="{DynamicResource AppTextSecondary}" AutomationProperties.LiveSetting="Polite"/>
-    <TextBox x:Name="PairingInfo" IsReadOnly="True" BorderThickness="0" Background="{DynamicResource AppHeaderBg}" Foreground="{DynamicResource AppTextPrimary}" TextWrapping="Wrap" Padding="12" Margin="0,12,0,0" MinHeight="118" Text="生成后显示地址和配对码" AutomationProperties.Name="本机配对信息" CommandManager.PreviewExecuted="PairingInfo_PreviewExecuted"/>
+    <TextBox x:Name="PairingInfo" IsReadOnly="True" Style="{StaticResource SettingsMultilineTextBox}" Background="{DynamicResource AppInfoBg}" VerticalScrollBarVisibility="Auto" Foreground="{DynamicResource AppTextPrimary}" TextWrapping="Wrap" Padding="12" Margin="0,12,0,0" MinHeight="118" Text="生成后显示地址和配对码" AutomationProperties.Name="本机配对信息" CommandManager.PreviewExecuted="PairingInfo_PreviewExecuted"/>
     <Button x:Name="CopyPairingButton" Content="复制配对信息" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource ProductButton}" Click="CopyPairing_Click" IsEnabled="False"/>
     <TextBlock x:Name="PairingCopyStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" AutomationProperties.LiveSetting="Polite" Text="仅分享给自己的可信电脑"/>
-   </StackPanel>
-   <StackPanel Grid.Column="2">
+   </StackPanel></Border>
+   <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16" Margin="0"><StackPanel>
     <TextBlock Text="连接另一台" FontSize="17" FontWeight="SemiBold"/>
     <TextBlock Text="已有配对信息，填写后连接" Margin="0,6,0,16" Foreground="{DynamicResource AppTextSecondary}"/>
     <TextBlock Text="对方地址" Margin="0,0,0,6"/>
@@ -45,9 +44,9 @@
     <TextBox x:Name="PairCodeBox" Style="{StaticResource ModernTextBox}" Height="40" MaxLength="40" AutomationProperties.Name="对方配对码"/>
     <Button x:Name="ConnectButton" Content="连接" Style="{StaticResource ProductSecondaryButton}" HorizontalAlignment="Left" Click="Connect_Click" Margin="0,16,0,0"/>
     <TextBlock Text="连接后，在对方电脑确认" Margin="0,8,0,0" Foreground="{DynamicResource AppTextSecondary}"/>
-   </StackPanel>
+   </StackPanel></Border>
   </Grid>
-  <Border Height="1" Background="{DynamicResource AppBorder}" Margin="0,24,0,20"/>
+  <Border Height="2" Background="{DynamicResource AppBorder}" Margin="0,24,0,20"/>
   <TextBlock Text="同步内容" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
   <Grid Margin="0,0,0,12">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -71,11 +70,11 @@
    <CheckBox Content="音频" Tag="Audio" ToolTip="MP3、WAV、FLAC、M4A、OGG、AAC" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
    <CheckBox Content="视频" Tag="Video" ToolTip="MP4、MOV、MKV、AVI、WebM、WMV" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
   </WrapPanel>
-  <Expander Header="同步规则" Margin="0,0,0,16">
+  <Expander Style="{StaticResource ProductExpander}" Header="同步规则" Margin="0,0,0,16">
    <TextBlock Text="两端都需开启对应内容。剪贴板不补传离线记录；资料库首次合并，后续修改、删除双向同步，冲突保留副本。已记住的设备会自动重连；手动断开后暂停重连。防火墙仅允许专用网络。" TextWrapping="Wrap" Margin="22,8,0,0" Foreground="{DynamicResource AppTextSecondary}"/>
   </Expander>
   <Button Content="查看同步记录与接收目录" Style="{StaticResource ProductSecondaryButton}" HorizontalAlignment="Left" Click="SyncHistory_Click" Margin="0,0,0,12"/>
-  <Expander x:Name="FileTransferSection" Header="文件传输">
+  <Expander Style="{StaticResource ProductExpander}" x:Name="FileTransferSection" Header="文件传输">
    <StackPanel Margin="0,12,0,0">
   <TextBlock Text="文件接收文件夹" FontWeight="SemiBold"/>
   <Grid Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

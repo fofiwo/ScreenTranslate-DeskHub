@@ -221,11 +221,11 @@ public partial class ReleaseNotesList : UserControl
         var panel = new Border
         {
             Padding = new Thickness(16, 0, 16, 18),
-            BorderThickness = new Thickness(0, 0, 0, separated ? 1 : 0),
+            BorderThickness = new Thickness(0, 0, 0, separated ? 2 : 0),
             Child = stack,
             Visibility = Visibility.Collapsed,
         };
-        panel.SetResourceReference(Border.BorderBrushProperty, "AppBorder");
+        panel.SetResourceReference(Border.BorderBrushProperty, "ProductInk");
         return panel;
     }
 

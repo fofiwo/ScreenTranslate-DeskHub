@@ -1,4 +1,4 @@
-﻿<Window x:Class="OverTranslate.Views.ClipboardHistory.ClipboardHistoryWindow"
+<Window x:Class="OverTranslate.Views.ClipboardHistory.ClipboardHistoryWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:controls="clr-namespace:OverTranslate.Views.Controls"
  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -15,9 +15,10 @@
    <Setter Property="Padding" Value="12,10"/><Setter Property="Margin" Value="2"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
     <Border x:Name="Row" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}">
-     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
-      <CheckBox x:Name="Switch" Grid.Column="1" Margin="20,0,0,0" Style="{StaticResource ToggleSwitch}" Visibility="Collapsed"
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="MenuGlyph" Text="{TemplateBinding Tag}" Style="{StaticResource ProductGlyph}" FontSize="13" Margin="0" IsHitTestVisible="False"/>
+      <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+      <CheckBox x:Name="Switch" Grid.Column="2" Margin="20,0,0,0" Style="{StaticResource ToggleSwitch}" Visibility="Collapsed"
        IsChecked="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" Focusable="False" IsHitTestVisible="False"/>
      </Grid>
     </Border>
@@ -29,6 +30,11 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="ClipboardMenuSeparator" TargetType="Separator">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator">
+    <Border Height="2" Background="{DynamicResource ProductInk}" Margin="12,5"/>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="ClipboardMenu" TargetType="ContextMenu">
    <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/><Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
    <Setter Property="Background" Value="{DynamicResource AppCardBg}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
@@ -38,10 +44,7 @@
      <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
     </Border>
    </ControlTemplate></Setter.Value></Setter>
-   <Style.Resources><Style TargetType="MenuItem" BasedOn="{StaticResource ClipboardMenuItem}"/>
-    <Style TargetType="Separator"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator">
-    <Border Height="1" Background="{DynamicResource AppBorderSubtle}" Margin="14,6"/>
-   </ControlTemplate></Setter.Value></Setter></Style></Style.Resources>
+   <Style.Resources><Style TargetType="MenuItem" BasedOn="{StaticResource ClipboardMenuItem}"/></Style.Resources>
   </Style>
   <Style x:Key="IconButton" TargetType="Button">
    <Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="2,0"/>
@@ -88,16 +91,16 @@
      <Button x:Name="WindowPinButton" Style="{StaticResource IconButton}" Content="&#xE718;" Click="WindowPin_Click" ToolTip="固定窗口：失焦后保持显示" AutomationProperties.Name="固定窗口"/>
      <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" Click="Menu_Click" ToolTip="剪贴板设置与同步" AutomationProperties.Name="剪贴板设置与同步">
       <Button.ContextMenu><ContextMenu Style="{StaticResource ClipboardMenu}" Placement="Bottom" HorizontalOffset="-244" VerticalOffset="6">
-       <MenuItem x:Name="AutoPasteMenuItem" Header="点击后自动粘贴" IsCheckable="True" StaysOpenOnClick="True" Click="BehaviorSetting_Click" ToolTip="开启后回到原输入框粘贴；关闭后仅复制"/>
-       <MenuItem x:Name="RecordHistoryMenuItem" Header="记录剪贴板历史" IsCheckable="True" StaysOpenOnClick="True" Click="BehaviorSetting_Click" ToolTip="暂停后不记录新内容，已有历史保留"/>
-       <Separator/>
-       <MenuItem x:Name="ImportMenuItem" Header="导入 Windows 系统历史" Click="Import_Click"/>
-       <MenuItem Header="快捷键设置" Click="ShortcutSettings_Click"/>
-       <MenuItem Header="设备与同步…" Click="SyncSettings_Click"/>
-       <MenuItem Header="同步记录…" Click="SyncHistory_Click"/>
-       <Separator/><MenuItem Header="恢复默认位置与大小" Click="ResetPlacement_Click"/>
-       <MenuItem x:Name="ChangeFolderMenuItem" Header="设置保存目录…" Click="ChangeFolder_Click"/>
-       <MenuItem x:Name="OpenFolderMenuItem" Header="打开历史数据目录" Click="OpenFolder_Click"/>
+       <MenuItem x:Name="AutoPasteMenuItem" Header="点击后自动粘贴" Tag="&#xE77F;" IsCheckable="True" StaysOpenOnClick="True" Click="BehaviorSetting_Click" ToolTip="开启后回到原输入框粘贴；关闭后仅复制"/>
+       <MenuItem x:Name="RecordHistoryMenuItem" Header="记录剪贴板历史" Tag="&#xE81C;" IsCheckable="True" StaysOpenOnClick="True" Click="BehaviorSetting_Click" ToolTip="暂停后不记录新内容，已有历史保留"/>
+       <Separator Style="{StaticResource ClipboardMenuSeparator}"/>
+       <MenuItem x:Name="ImportMenuItem" Header="导入 Windows 系统历史" Tag="&#xE8B5;" Click="Import_Click"/>
+       <MenuItem Header="快捷键设置" Tag="&#xE765;" Click="ShortcutSettings_Click"/>
+       <MenuItem Header="设备与同步…" Tag="&#xE895;" Click="SyncSettings_Click"/>
+       <MenuItem Header="同步记录…" Tag="&#xE81C;" Click="SyncHistory_Click"/>
+       <Separator Style="{StaticResource ClipboardMenuSeparator}"/><MenuItem Header="恢复默认位置与大小" Tag="&#xE72C;" Click="ResetPlacement_Click"/>
+       <MenuItem x:Name="ChangeFolderMenuItem" Header="设置保存目录…" Tag="&#xE713;" Click="ChangeFolder_Click"/>
+       <MenuItem x:Name="OpenFolderMenuItem" Header="打开历史数据目录" Tag="&#xE8B7;" Click="OpenFolder_Click"/>
       </ContextMenu></Button.ContextMenu>
      </Button>
      <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="Hide_Click" ToolTip="收起（Esc）" AutomationProperties.Name="收起剪贴板"/>
@@ -132,7 +135,7 @@
      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <ScrollViewer x:Name="SendPageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,8">
      <StackPanel>
-      <Border Background="{DynamicResource AppCardBg}" CornerRadius="10" Padding="10" Margin="0,0,0,12">
+      <Border Style="{StaticResource CardBorder}" Background="{DynamicResource AppInfoBg}" Padding="10" Margin="0,0,0,12">
        <StackPanel>
         <DockPanel>
          <Button x:Name="SyncHistoryButton" Content="同步记录" DockPanel.Dock="Right" Style="{StaticResource ProductLink}" Click="SyncHistory_Click" Height="32" Padding="8,0" ToolTip="查看进度、历史记录、重试与接收目录"/>
@@ -162,7 +165,7 @@
         </Grid>
        </StackPanel>
        <TextBlock x:Name="SendConnectionHint" Grid.Row="2" Style="{StaticResource ProductHint}" Margin="0,6,0,12" AutomationProperties.LiveSetting="Polite"/>
-       <Grid Grid.Row="3" Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <Grid Grid.Row="3" Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <WrapPanel>
          <Button x:Name="AddSendFilesButton" Content="添加文件" Style="{StaticResource ProductSecondaryButton}" Click="AddSendFiles_Click" Padding="12,0"/>
          <Button x:Name="AddSendFoldersButton" Content="添加文件夹" Style="{StaticResource ProductSecondaryButton}" Click="AddSendFolders_Click" Margin="8,0,0,0" Padding="12,0"/>
@@ -175,7 +178,6 @@
          <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
          <Style.Triggers><Trigger Property="Tag" Value="dragging">
           <Setter Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
-          <Setter Property="BorderBrush" Value="{DynamicResource AppAccent}"/>
          </Trigger></Style.Triggers>
         </Style></Border.Style>
         <Grid>
@@ -208,7 +210,7 @@
        <TextBlock x:Name="ReceivedFilesEmpty" Text="还没有接收到文件。收到请求后，可在这里选择目录并接收或拒绝。" Style="{StaticResource ProductHint}"/>
        <ItemsControl x:Name="ReceivedFilesList" AutomationProperties.Name="已接收文件记录">
         <ItemsControl.ItemTemplate><DataTemplate>
-         <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+         <Border Style="{StaticResource CardBorder}" Padding="12" Margin="0,0,0,10">
           <StackPanel>
            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
            <TextBlock Margin="0,6,0,0" Style="{StaticResource ProductHint}"><Run Text="来自 "/><Run Text="{Binding Peer}"/><Run Text=" · "/><Run Text="{Binding Updated, StringFormat={}{0:MM-dd HH:mm}}"/></TextBlock>
@@ -227,7 +229,7 @@
      </StackPanel>
      </ScrollViewer>
      <StackPanel x:Name="SendActionsPanel" Grid.Row="1" Margin="0,12,0,0">
-      <Border Height="1" Background="{DynamicResource AppBorderSubtle}" Margin="0,0,0,12"/>
+      <Border Height="2" Background="{DynamicResource AppBorder}" Margin="0,0,0,12"/>
       <TextBlock x:Name="SendSelectionHint" Text="尚未添加文件" Style="{StaticResource ProductHint}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
       <DockPanel>
        <Button x:Name="SendFilesButton" DockPanel.Dock="Right" Content="发送文件" Style="{StaticResource ProductButton}" Click="SendToDevice_Click" MinWidth="120" ToolTip="请先添加文件并选择在线接收设备" ToolTipService.ShowOnDisabled="True" Margin="12,0,0,0"/>
@@ -242,10 +244,10 @@
      ScrollViewer.ScrollChanged="History_ScrollChanged" PreviewMouseLeftButtonDown="History_MouseDown" PreviewMouseMove="History_MouseMove"
      PreviewMouseLeftButtonUp="History_Click" AutomationProperties.Name="剪贴板历史记录">
      <ListBox.ContextMenu><ContextMenu Style="{StaticResource ClipboardMenu}" Opened="RecordMenu_Opened">
-      <MenuItem Header="复制并收起" Click="CopyMenu_Click"/><MenuItem Header="粘贴到原应用" Click="Paste_Click"/>
-      <MenuItem x:Name="SendRecordMenuItem" Header="发送文件到设备…" Click="SendRecord_Click"/>
-      <Separator/><MenuItem x:Name="PinMenuItem" Header="置顶 / 取消置顶" Click="PinMenu_Click"/><MenuItem Header="预览完整内容" Click="PreviewMenu_Click"/>
-      <Separator/><MenuItem Header="删除这条记录" Click="DeleteMenu_Click"/>
+      <MenuItem Header="复制并收起" Tag="&#xE8C8;" Click="CopyMenu_Click"/><MenuItem Header="粘贴到原应用" Tag="&#xE77F;" Click="Paste_Click"/>
+      <MenuItem x:Name="SendRecordMenuItem" Header="发送文件到设备…" Tag="&#xE724;" Click="SendRecord_Click"/>
+      <Separator Style="{StaticResource ClipboardMenuSeparator}"/><MenuItem x:Name="PinMenuItem" Header="置顶 / 取消置顶" Tag="&#xE718;" Click="PinMenu_Click"/><MenuItem Header="预览完整内容" Tag="&#xE890;" Click="PreviewMenu_Click"/>
+      <Separator Style="{StaticResource ClipboardMenuSeparator}"/><MenuItem Header="删除这条记录" Tag="&#xE74D;" Click="DeleteMenu_Click"/>
      </ContextMenu></ListBox.ContextMenu>
      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource ProductListItem}">
       <Setter Property="Padding" Value="10,7,8,9"/><Setter Property="Margin" Value="0,0,2,6"/>
@@ -280,8 +282,8 @@
         ToolTipOpening="ImagePreview_Opening" ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="60000"
         AutomationProperties.Name="图片缩略图，悬停放大查看">
         <Image.ToolTip>
-         <ToolTip Placement="Custom" Opened="ImagePreview_Opened" Closed="ImagePreview_Closed" Padding="6" BorderThickness="1"
-          Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}" HasDropShadow="False" MaxWidth="Infinity">
+         <ToolTip Placement="Custom" Opened="ImagePreview_Opened" Closed="ImagePreview_Closed" Padding="6" BorderThickness="2"
+          Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource ProductInk}" HasDropShadow="False" MaxWidth="Infinity">
           <ToolTip.Template>
            <ControlTemplate TargetType="ToolTip">
             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"

@@ -120,20 +120,17 @@
    <Setter Property="FontWeight" Value="Normal"/>
   </Style>
   <Style x:Key="SelectedDetail" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}"/>
    <Setter Property="Padding" Value="20,16,20,12"/>
    <Style.Triggers><Trigger Property="DataContext" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
   </Style>
   <Style x:Key="LibraryListPane" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource AppHeaderBg}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
-   <Setter Property="BorderThickness" Value="0,0,1,0"/>
-   <Setter Property="CornerRadius" Value="9,0,0,9"/>
+   <Setter Property="BorderThickness" Value="0,0,2,0"/>
   </Style>
   <Style x:Key="LibraryWorkspace" TargetType="Border">
    <Setter Property="Background" Value="{DynamicResource AppSurfaceBg}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
-   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="BorderThickness" Value="2"/>
    <Setter Property="CornerRadius" Value="10"/>
   </Style>
   <DataTemplate x:Key="DetailTag"><Border Background="{DynamicResource AppHeaderBg}" Padding="7,2" Margin="0,0,6,4" CornerRadius="3"><TextBlock Text="{Binding}" Style="{StaticResource LibraryMeta}" MaxWidth="180" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/></Border></DataTemplate>
@@ -219,11 +216,11 @@
        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" MaxWidth="184" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/></DataTemplate></ListBox.ItemTemplate>
       </ListBox>
       </Grid>
-     <Border Grid.Row="2" Style="{StaticResource LibraryWorkspace}">
+     <Border x:Name="PromptWorkspace" Grid.Row="2" Style="{StaticResource LibraryWorkspace}">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" MaxWidth="360"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
       <Border Style="{StaticResource LibraryListPane}">
        <Grid><Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
-        <Border Background="{DynamicResource AppHeaderBg}" Padding="12,0"><DockPanel><Button x:Name="SearchAllPrompts" DockPanel.Dock="Right" Content="搜索全部" Style="{StaticResource QuietButton}" Height="26" Click="SearchAllPrompts_Click" Visibility="Collapsed"/><TextBlock x:Name="PromptCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
+        <Border Padding="12,0"><DockPanel><Button x:Name="SearchAllPrompts" DockPanel.Dock="Right" Content="搜索全部" Style="{StaticResource QuietButton}" Height="26" Click="SearchAllPrompts_Click" Visibility="Collapsed"/><TextBlock x:Name="PromptCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
         <ListBox x:Name="PromptList" Grid.Row="1" SelectionChanged="PromptList_SelectionChanged" PreviewMouseLeftButtonUp="PromptList_PreviewMouseLeftButtonUp" PreviewKeyDown="PromptList_KeyDown" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.ScrollChanged="Prompts_ScrollChanged" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource LibraryRow}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="提示词列表：单击复制，方向键查看详情，Enter 复制">
          <ListBox.ItemTemplate><DataTemplate>
           <Grid Height="52" Margin="12,0,8,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -291,11 +288,11 @@
       <DockPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="搜索" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AppTextPrimary}"/><TextBox x:Name="ModelSearch" Style="{StaticResource Field}" FontSize="14" Height="36" TextChanged="ModelSearch_Changed" AutomationProperties.Name="搜索模型资料" ToolTip="搜索平台、地址、模型 ID 和备注"/></DockPanel>
       <Button Grid.Column="1" Content="新增连接资料" Style="{StaticResource SmallButton}" Foreground="{DynamicResource AppAccent}" Click="NewModel_Click"/>
      </Grid>
-     <Border Grid.Row="1" Style="{StaticResource LibraryWorkspace}">
+     <Border x:Name="ModelWorkspace" Grid.Row="1" Style="{StaticResource LibraryWorkspace}">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="260" MaxWidth="360"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
       <Border Style="{StaticResource LibraryListPane}">
        <Grid><Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/></Grid.RowDefinitions>
-        <Border Background="{DynamicResource AppHeaderBg}" Padding="12,0"><DockPanel LastChildFill="True"><TextBlock Text="拖拽排序" DockPanel.Dock="Right" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center" Margin="8,0,0,0"/><TextBlock x:Name="ModelCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
+        <Border Padding="12,0"><DockPanel LastChildFill="True"><TextBlock Text="拖拽排序" DockPanel.Dock="Right" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center" Margin="8,0,0,0"/><TextBlock x:Name="ModelCount" Style="{StaticResource LibraryMeta}" VerticalAlignment="Center"/></DockPanel></Border>
         <ListBox x:Name="ModelList" Grid.Row="1" ItemContainerStyle="{StaticResource LibraryRow}" SelectionChanged="ModelList_SelectionChanged" HorizontalContentAlignment="Stretch" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="模型连接资料列表" AutomationProperties.HelpText="按住条目拖动，松开后自动保存顺序" AllowDrop="True" PreviewMouseLeftButtonDown="ModelList_PreviewMouseLeftButtonDown" PreviewMouseMove="ModelList_PreviewMouseMove" PreviewMouseLeftButtonUp="ModelList_PreviewMouseLeftButtonUp" DragOver="ModelList_DragOver" DragLeave="ModelList_DragLeave" Drop="ModelList_Drop">
          <ListBox.ItemTemplate><DataTemplate>
           <Grid Height="58" Margin="12,0"><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

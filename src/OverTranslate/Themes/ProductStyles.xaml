@@ -145,6 +145,51 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+    <Style x:Key="ProductCaptionBand" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource ProductNavy}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ProductInk}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    </Style>
+    <Style x:Key="ProductExpander" TargetType="Expander">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <ToggleButton x:Name="HeaderSite"
+                                      Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                      FocusVisualStyle="{StaticResource ProductFocus}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Surface" CornerRadius="9" BorderThickness="2" Padding="12,8"
+                                            BorderBrush="{DynamicResource AppBorder}" Background="{DynamicResource AppSurfaceBg}">
+                                        <DockPanel>
+                                            <Path x:Name="Chevron" DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                  Stroke="{DynamicResource AppTextPrimary}" StrokeThickness="2" Data="M0,0 L4,4 L8,0"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <ContentPresenter RecognizesAccessKey="True"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/></Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
+                                            <Setter TargetName="Chevron" Property="Data" Value="M0,4 L4,0 L8,4"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="ProductBrandBadge" TargetType="Border">
         <Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/>
         <Setter Property="Background" Value="{DynamicResource ProductRose}"/>

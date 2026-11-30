@@ -31,20 +31,22 @@
             <TabItem Header="AI 与翻译" Padding="20,12">
                 <ScrollViewer x:Name="AiScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,24,12,24" MaxWidth="760" HorizontalAlignment="Stretch">
-                        <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="10" Padding="20" Margin="0,0,0,24"><StackPanel>
+                        <Border Style="{StaticResource CardBorder}" Background="{DynamicResource AppAccentSubtle}" Padding="20" Margin="0,0,0,24"><StackPanel>
                         <TextBlock Text="AI 翻译服务" FontSize="20" FontWeight="SemiBold"/>
                         <TextBlock Text="连接 OpenAI 兼容接口，配置实际用于截图和持续翻译的地址、模型与翻译提示词。此配置与模型资料库独立；面板支持获取模型列表和连接测试。" TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" Margin="0,12,0,20"/>
                         <Button Content="配置 AI 翻译服务" Style="{StaticResource ProductButton}" HorizontalAlignment="Left" Click="OpenAi_Click" Padding="20,10" Height="44"/>
                         </StackPanel></Border>
-                        <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="10" Padding="20" Margin="0,0,0,24"><ContentControl x:Name="AiOrganizingHost"/></Border>
-                        <Border Background="{DynamicResource AppHeaderBg}" CornerRadius="10" Padding="20" Margin="0,0,0,24"><StackPanel>
+                        <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,0,0,24"><ContentControl x:Name="AiOrganizingHost"/></Border>
+                        <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,0,0,24"><StackPanel>
                         <TextBlock Text="DeepL" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Text="使用自己的 DeepL API 配置。" Foreground="{DynamicResource AppTextSecondary}" Margin="0,8,0,12"/>
                         <Button Content="配置 DeepL" Style="{StaticResource ProductSecondaryButton}" HorizontalAlignment="Left" Click="DeepL_Click"/>
                         </StackPanel></Border>
+                        <Border Style="{StaticResource CardBorder}" Padding="20"><StackPanel>
                         <TextBlock Text="其他翻译服务" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Text="在截图首页或持续翻译中选择 Microsoft、Google、Bing 等服务。可用性取决于所选服务与网络，尚未测试的服务不会标记为已连接。" TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" Margin="0,10,0,0"/>
-                        <ContentControl x:Name="ServiceOptionsHost"/>
+                        <ContentControl x:Name="ServiceOptionsHost" Margin="0,12,0,0"/>
+                        </StackPanel></Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

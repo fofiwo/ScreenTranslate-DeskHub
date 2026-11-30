@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using OverTranslate.Services.Lan;
 using OverTranslate.Views.ClipboardHistory;
 using Xunit;
@@ -34,6 +35,8 @@ public sealed partial class ScreenTranslateShellTests
         {
             window.Show(); window.UpdateLayout();
             var primary = (Button)window.FindName("StartPairingButton");
+            var caption = Assert.IsType<Border>(window.FindName("CaptionBand"));
+            Assert.Same(window.FindResource("ProductNavy"), caption.Background);
             Assert.False(primary.IsDefault);
             Assert.True(((Button)window.FindName("LaterButton")).IsCancel);
             Render(window, "sync-setup-light", 560, 540);
@@ -74,6 +77,19 @@ public sealed partial class ScreenTranslateShellTests
         { Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
         try
         {
+            transfer.Width = transfer.MinWidth;
+            transfer.Height = transfer.MinHeight;
+            Render(transfer, "lan-pairing-minimum", (int)transfer.Width, (int)transfer.Height);
+            var files = Assert.IsType<Expander>(transfer.FindName("FileTransferSection"));
+            var toggle = Assert.IsType<ToggleButton>(files.Template.FindName("HeaderSite", files));
+            var content = Assert.IsType<ContentPresenter>(files.Template.FindName("ExpandSite", files));
+            Assert.Equal(Visibility.Collapsed, content.Visibility);
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            Assert.True(files.IsExpanded);
+            Assert.Equal(Visibility.Visible, content.Visibility);
+            files.IsExpanded = false;
+            Assert.False(toggle.IsChecked);
+            Assert.Equal(Visibility.Collapsed, content.Visibility);
             dialog.Show(); dialog.UpdateLayout();
             var start = (Button)dialog.FindName("StartPairingButton");
             using (var locked = new System.IO.FileStream(preferencesPath, System.IO.FileMode.Open,

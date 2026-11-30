@@ -37,7 +37,7 @@ public sealed partial class ScreenTranslateShellTests
                 Render(shell, $"multitool-home-{scale * 100:0}", 1100, 680, scale);
                 var scroll = Assert.IsType<ScrollViewer>(shell.FindName("ToolScroll"));
                 Assert.Equal(ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
-                foreach (var name in new[] { "TranslationNav", "ScreenshotNav", "LibraryBtn", "ClipboardHistoryBtn", "CaptureTranslateBtn", "RealtimeQuickBtn", "MainWindowBtn", "QuickLibraryBtn", "QuickClipboardBtn", "ScreenshotBtn", "OcrExtractBtn", "PinImageBtn", "SettingsNav", "AboutNav" })
+                foreach (var name in new[] { "TranslationNav", "ScreenshotNav", "LibraryBtn", "ClipboardHistoryBtn", "CaptureTranslateBtn", "RealtimeQuickBtn", "MainWindowBtn", "QuickLibraryBtn", "QuickClipboardBtn", "ScreenshotBtn", "OcrExtractBtn", "PinImageBtn", "DevicesButton", "SettingsNav", "AboutNav" })
                 {
                     var entry = (FrameworkElement)shell.FindName(name);
                     if (IsDescendantOf(entry, scroll))
@@ -47,6 +47,8 @@ public sealed partial class ScreenTranslateShellTests
                         AssertInside(scroll, entry);
                     }
                     AssertInside((FrameworkElement)shell.Content, entry);
+                    var glyph = Visuals<TextBlock>(entry).First(t => t.Text is { Length: 1 } && t.Text[0] is >= '\uE000' and <= '\uF8FF');
+                    AssertInside(entry, glyph);
                 }
                 foreach (var (button, label) in new[] { ("CaptureTranslateBtn", "CaptureHotkeyText"), ("RealtimeQuickBtn", "RealtimeHotkeyText"), ("MainWindowBtn", "WindowHotkeyText"), ("QuickLibraryBtn", "QuickLibraryHotkeyText"), ("QuickClipboardBtn", "QuickClipboardHotkeyText"), ("LibraryBtn", "LibraryHotkeyText"), ("ClipboardHistoryBtn", "ClipboardHotkeyText"), ("ScreenshotBtn", "ScreenshotHotkeyText"), ("OcrExtractBtn", "OcrHotkeyText"), ("PinImageBtn", "PinImageHotkeyText") })
                     Assert.Equal(((TextBlock)shell.FindName(label)).Text,

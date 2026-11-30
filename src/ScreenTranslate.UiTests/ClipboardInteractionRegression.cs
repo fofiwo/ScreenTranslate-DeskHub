@@ -82,10 +82,10 @@ public sealed partial class ScreenTranslateShellTests
             Render(window, "clipboard-interaction-light", 560, 700);
             window.Width = 460; window.Height = 400; window.UpdateLayout();
             Render(window, "clipboard-interaction-minimum", 460, 400);
-            VerifyClipboardMenuVisual(window, "clipboard-settings-light");
+            VerifyClipboardMenus(window, "light");
             ApplyTheme(System.Windows.Application.Current, "Dark");
             Render(window, "clipboard-interaction-dark", 460, 400);
-            VerifyClipboardMenuVisual(window, "clipboard-settings-dark");
+            VerifyClipboardMenus(window, "dark");
             ApplyTheme(System.Windows.Application.Current, "Light");
         }
         finally { window.Close(); Directory.Delete(folder, true); }
@@ -189,16 +189,41 @@ public sealed partial class ScreenTranslateShellTests
         Assert.Contains(store.Read(), r => r.Text == "录制测试");
     }
 
-    private static void VerifyClipboardMenuVisual(ClipboardHistoryWindow window, string name)
+    private static void VerifyClipboardMenus(ClipboardHistoryWindow window, string theme)
     {
-        var button = (System.Windows.Controls.Button)window.FindName("MenuButton");
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-        var menu = button.ContextMenu;
+        var button = (Button)window.FindName("MenuButton");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        VerifyClipboardMenuVisual(window, button.ContextMenu, $"clipboard-settings-{theme}", expectedRows: 9, expectedSwitches: 2);
+
+        var history = (ListBox)window.FindName("HistoryList");
+        var recordMenu = history.ContextMenu;
+        recordMenu.PlacementTarget = history;
+        recordMenu.IsOpen = true;
+        VerifyClipboardMenuVisual(window, recordMenu, $"clipboard-record-menu-{theme}", expectedRows: 6, expectedSwitches: 0);
+    }
+
+    private static void VerifyClipboardMenuVisual(ClipboardHistoryWindow window, ContextMenu menu, string name, int expectedRows, int expectedSwitches)
+    {
         menu.UpdateLayout();
         var settle = System.Diagnostics.Stopwatch.StartNew();
         PumpUntil(() => settle.ElapsedMilliseconds >= 250);
-        Assert.True(menu.IsOpen); Assert.True(window.IsVisible);
+        Assert.True(menu.IsOpen, $"{name} should stay open.");
+        Assert.True(window.IsVisible, $"{name} should not dismiss its owner.");
         Assert.True(menu.ActualWidth >= 292 && menu.ActualWidth < 440);
+        var rows = menu.Items.OfType<MenuItem>().ToArray();
+        Assert.Equal(expectedRows, rows.Length);
+        Assert.Equal(expectedSwitches, rows.Count(row => row.IsCheckable));
+        Assert.All(menu.Items.OfType<Separator>(), separator =>
+            Assert.Equal(2, Assert.Single(Visuals<Border>(separator)).ActualHeight));
+        foreach (var row in rows)
+        {
+            var glyph = Assert.IsType<TextBlock>(row.Template.FindName("MenuGlyph", row));
+            Assert.False(string.IsNullOrWhiteSpace(glyph.Text));
+            Assert.Equal(22, glyph.ActualWidth);
+            var toggle = Assert.IsType<CheckBox>(row.Template.FindName("Switch", row));
+            Assert.Equal(row.IsCheckable ? Visibility.Visible : Visibility.Collapsed, toggle.Visibility);
+            if (row.IsCheckable) Assert.Equal(row.IsChecked, toggle.IsChecked);
+        }
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)menu.ActualWidth, (int)menu.ActualHeight,
             96, 96, System.Windows.Media.PixelFormats.Pbgra32);
         bitmap.Render(menu);
@@ -206,6 +231,14 @@ public sealed partial class ScreenTranslateShellTests
         using var output = File.Create(Path.Combine(directory, name + ".png"));
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap)); png.Save(output);
-        menu.IsOpen = false;
+        var closed = false;
+        RoutedEventHandler onClosed = (_, _) => closed = true;
+        menu.Closed += onClosed;
+        try
+        {
+            menu.IsOpen = false;
+            PumpUntil(() => closed);
+        }
+        finally { menu.Closed -= onClosed; }
     }
 }

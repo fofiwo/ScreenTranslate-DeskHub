@@ -5,7 +5,7 @@
          so this only has to name what is here; 下載 is offered too for someone who came looking. -->
     <Border Background="{DynamicResource AppCardBg}"
             BorderBrush="{DynamicResource AppBorder}"
-            BorderThickness="1"
+            BorderThickness="2"
             CornerRadius="8"
             Padding="14,12">
         <StackPanel>
