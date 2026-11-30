@@ -84,6 +84,21 @@ public sealed partial class ScreenTranslateShellTests
             Render(window, "library-ai-failed", 880, 580);
 
             handler.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            StartSave("分类期间编辑");
+            var editing = store.Read().Prompts.Single(p => p.Title == "分类期间编辑");
+            typeof(LibraryWindow).GetMethod("EditPrompt", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [editing]);
+            Control<TextBox>("PromptDescription").Text = "分类期间修改的描述";
+            handler.Complete(false);
+            PumpUntil(() => store.Read().Prompts.Single(p => p.Id == editing.Id).CategoryNote.Contains("分类未完成"));
+            Control<Button>("SaveButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(() => Control<Button>("SaveButton").IsEnabled);
+            Assert.True(Control<FrameworkElement>("EditorLayer").Visibility == Visibility.Collapsed,
+                Control<TextBlock>("EditorStatus").Text);
+            var edited = store.Read().Prompts.Single(p => p.Id == editing.Id);
+            Assert.Equal("分类期间修改的描述", edited.Description);
+            Assert.Contains("分类未完成", edited.CategoryNote);
+
+            handler.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
             StartSave("关闭提示验收");
             Invoke("DismissSaveNotice_Click");
             PumpUntil(() => !rotation.HasAnimatedProperties);
@@ -196,7 +211,9 @@ public sealed partial class ScreenTranslateShellTests
             typeof(LibraryWindow).GetMethod("EditPrompt", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [saved]);
             Control<TextBox>("PromptDescription").Text = "修改后重新保存";
             Save();
-            PumpUntil(() => Control<FrameworkElement>("EditorLayer").Visibility == Visibility.Collapsed);
+            PumpUntil(() => Control<Button>("SaveButton").IsEnabled);
+            Assert.True(Control<FrameworkElement>("EditorLayer").Visibility == Visibility.Collapsed,
+                Control<TextBlock>("EditorStatus").Text);
             Assert.Equal(2, store.Read().Prompts.Count);
             Assert.Equal("修改后重新保存", store.Read().Prompts.Single(p => p.Id == saved.Id).Description);
 

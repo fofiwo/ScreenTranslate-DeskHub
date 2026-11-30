@@ -381,10 +381,11 @@ internal sealed partial class LibraryStore
     private long _syncReadAt;
     private IReadOnlyDictionary<string, string>? _syncVersions;
 
-    private static bool SamePromptContent(LibraryPrompt a, LibraryPrompt b) =>
+    private static bool SamePromptContent(LibraryPrompt a, LibraryPrompt b, bool compareCategoryNote = true) =>
         a.Title == b.Title && a.Content == b.Content && a.Description == b.Description && a.Tags.SequenceEqual(b.Tags)
         && a.Category == b.Category && a.CategoryDescription == b.CategoryDescription && a.CategoryManual == b.CategoryManual
-        && a.SuggestedCategory == b.SuggestedCategory && a.SuggestedCategoryDescription == b.SuggestedCategoryDescription && a.CategoryNote == b.CategoryNote;
+        && a.SuggestedCategory == b.SuggestedCategory && a.SuggestedCategoryDescription == b.SuggestedCategoryDescription
+        && (!compareCategoryNote || a.CategoryNote == b.CategoryNote);
 
     public LibrarySyncSnapshot ExportSync()
     {

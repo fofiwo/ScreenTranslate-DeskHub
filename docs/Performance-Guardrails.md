@@ -67,6 +67,8 @@
 
 分类下拉从同一快照生成完整分类和计数，相同选项集复用现有绑定；标签仍在当前分类内筛选。资料库布局和连接编辑器可用 `SCREEN_TRANSLATE_LIBRARY_LAYOUT_ONLY=1` 定向验证。
 
+提示词编辑期间，后台分类只更新备注时，保存合并最新备注，并继续检测正文、标题、描述、标签和分类字段冲突。`SCREEN_TRANSLATE_SAVE_FEEDBACK_ONLY=1` 使用受控分类失败复现这一并发路径。
+
 保留约束：UI 快照不参与覆盖整库写入。继续使用 `LibraryStore` 写前重读、互斥锁、原子替换、字段保护和冲突检查；“已复制但次数保存失败”须单独报告，自动收起后发生的失败在下次打开时显示，不抢回焦点。正文筛选和 UI 绑定仍有规模成本，30 条追加不是磁盘分页。
 
 实现：[LibraryWindow](../src/OverTranslate/Views/Library/LibraryWindow.xaml.cs)、[LibraryClipboard](../src/OverTranslate/Services/Library/LibraryClipboard.cs)、[LibraryStore](../src/OverTranslate/Services/Library/LibraryStore.cs)、[ShellWindow](../src/OverTranslate/Views/Shell/ShellWindow.xaml.cs)。回归：`LibraryFilterPerformanceTests`、[FrontendPerformanceRegression](../src/ScreenTranslate.UiTests/FrontendPerformanceRegression.cs)、[RefreshPerformanceRegression](../src/ScreenTranslate.UiTests/RefreshPerformanceRegression.cs)、资料库 UI 专项。

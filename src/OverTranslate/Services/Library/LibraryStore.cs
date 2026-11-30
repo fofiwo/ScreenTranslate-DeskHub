@@ -205,14 +205,21 @@ internal sealed partial class LibraryStore
         item.Title = string.IsNullOrWhiteSpace(item.Title) ? new string(item.Content.ReplaceLineEndings(" ").Take(36).ToArray()) : item.Title.Trim();
         item.Tags = item.Tags.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().Take(12).ToList();
         if (!PromptCategories.ValidFields(item)) throw new InvalidOperationException("提示词分类格式无效。");
-        item.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Update(s =>
         {
             var index = s.Prompts.FindIndex(p => p.Id == item.Id);
-            if (expected is not null && (index < 0 || !SamePromptContent(s.Prompts[index], expected)))
-                throw new InvalidOperationException("这条提示词已被其他设备或窗口修改／删除。输入已保留，请复制输入内容，取消后核对最新资料。");
-            if (index < 0) { item.CopyCount = 0; item.CopyCounts = []; s.Prompts.Insert(0, item); }
-            else { item.CopyCount = s.Prompts[index].CopyCount; item.CopyCounts = s.Prompts[index].CopyCounts; s.Prompts[index] = item; }
+            var previous = index < 0 ? null : s.Prompts[index];
+            if (expected is not null)
+            {
+                var editedNote = item.CategoryNote != expected.CategoryNote;
+                if (previous is null || !SamePromptContent(previous, expected, compareCategoryNote: editedNote))
+                    throw new InvalidOperationException("这条提示词已被其他设备或窗口修改／删除。输入已保留，请复制输入内容，取消后核对最新资料。");
+                // 编辑器没有备注输入框，保留后台分类在编辑期间写入的状态。
+                if (!editedNote) item.CategoryNote = previous.CategoryNote;
+            }
+            item.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (previous is null) { item.CopyCount = 0; item.CopyCounts = []; s.Prompts.Insert(0, item); }
+            else { item.CopyCount = previous.CopyCount; item.CopyCounts = previous.CopyCounts; s.Prompts[index] = item; }
         });
         return Clone(item);
     }
