@@ -133,8 +133,10 @@ public sealed partial class ScreenTranslateShellTests
                 var texts = row.Children.OfType<TextBlock>().ToArray();
                 foreach (var text in texts) AssertInside(frame, text);
                 Assert.True(texts[0].ActualWidth >= 45, "The action name must remain readable with long shortcuts.");
-                Assert.True(texts[0].TranslatePoint(new Point(texts[0].ActualWidth, 0), frame).X
-                    <= texts[1].TranslatePoint(new Point(), frame).X, "Name and shortcut must not overlap.");
+                var labelRight = texts[0].TransformToAncestor(frame).TransformBounds(new Rect(texts[0].RenderSize)).Right;
+                var shortcutLeft = texts[1].TransformToAncestor(frame).TransformBounds(new Rect(texts[1].RenderSize)).Left;
+                Assert.True(labelRight <= shortcutLeft,
+                    $"{name}: label ends at {labelRight:F2} DIP, shortcut starts at {shortcutLeft:F2} DIP.");
                 Assert.Equal(texts[1].Text, texts[1].ToolTip);
                 Assert.True(ToolTipService.GetShowsToolTipOnKeyboardFocus(entry));
             }
