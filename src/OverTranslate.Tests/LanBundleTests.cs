@@ -123,11 +123,14 @@ public sealed class LanBundleTests : IDisposable
         var a = Path.Combine(_root, "a"); var b = Path.Combine(_root, "b");
         await using var host = new LanNode("fixture-A", () => a);
         await using var client = new LanNode("fixture-B", () => b);
+        var hostConnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Changed += (_, _) => { if (host.IsConnected) hostConnected.TrySetResult(); };
         host.ConfirmPairAsync = (_, _) => Task.FromResult(true);
         host.ConfirmFilesAsync = (_, _) => Task.FromResult<string?>(a);
         client.ConfirmFilesAsync = (_, _) => Task.FromResult<string?>(b);
         await host.ListenAsync(IPAddress.Loopback, 0);
         await client.ConnectAsync(IPAddress.Loopback, host.Port, host.PairCode);
+        await hostConnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var results = await Task.WhenAll(host.SendBundleAsync([source]), client.SendBundleAsync([source]))
             .WaitAsync(TimeSpan.FromSeconds(10));
         Assert.All(results, Assert.True);
