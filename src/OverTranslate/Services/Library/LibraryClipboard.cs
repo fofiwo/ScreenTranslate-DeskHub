@@ -5,19 +5,15 @@ namespace OverTranslate.Services.Library;
 
 internal static class LibraryClipboard
 {
+    internal const int ClipboardBusy = unchecked((int)0x800401D0);
+
     // 直接提交 Unicode 文本，避免 OLE 延迟渲染及 Flush 的同步等待。
     public static void SetText(string text, IntPtr owner, Action? writeAdditionalFormats = null)
     {
-        var bytes = System.Text.Encoding.Unicode.GetBytes(text + '\0');
-        var memory = GlobalAlloc(0x42, (nuint)bytes.Length);
-        if (memory == IntPtr.Zero) throw new OutOfMemoryException();
+        var memory = AllocateBytes(System.Text.Encoding.Unicode.GetBytes(text + '\0'));
         try
         {
-            var pointer = GlobalLock(memory);
-            if (pointer == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
-            try { Marshal.Copy(bytes, 0, pointer, bytes.Length); }
-            finally { GlobalUnlock(memory); }
-            if (!OpenClipboard(owner)) throw new COMException("Clipboard busy", unchecked((int)0x800401D0));
+            if (!OpenClipboard(owner)) throw new COMException("Clipboard busy", ClipboardBusy);
             try
             {
                 if (!EmptyClipboard()) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -31,13 +27,37 @@ internal static class LibraryClipboard
         finally { if (memory != IntPtr.Zero) GlobalFree(memory); }
     }
 
+    internal static void SetBytes(uint format, byte[] bytes)
+    {
+        var memory = AllocateBytes(bytes);
+        if (SetClipboardData(format, memory) != IntPtr.Zero) return;
+        var error = Marshal.GetLastWin32Error();
+        GlobalFree(memory);
+        throw new Win32Exception(error);
+    }
+
+    private static IntPtr AllocateBytes(byte[] bytes)
+    {
+        var memory = GlobalAlloc(0x42, (nuint)Math.Max(1, bytes.Length));
+        if (memory == IntPtr.Zero) throw new OutOfMemoryException();
+        try
+        {
+            var pointer = GlobalLock(memory);
+            if (pointer == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+            try { Marshal.Copy(bytes, 0, pointer, bytes.Length); }
+            finally { GlobalUnlock(memory); }
+            return memory;
+        }
+        catch { GlobalFree(memory); throw; }
+    }
+
     public static async Task WriteAsync(string text, Action<string> write, CancellationToken token)
     {
         for (var attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
             try { write(text); return; }
-            catch (ExternalException ex) when (ex.ErrorCode == unchecked((int)0x800401D0) && attempt < 7)
+            catch (ExternalException ex) when (ex.ErrorCode == ClipboardBusy && attempt < 7)
             { await Task.Delay(Math.Min(100, 25 * (attempt + 1)), token); }
         }
     }

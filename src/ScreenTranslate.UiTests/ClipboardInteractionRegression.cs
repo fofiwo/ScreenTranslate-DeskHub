@@ -17,6 +17,8 @@ public sealed partial class ScreenTranslateShellTests
         var folder = Path.Combine(Path.GetTempPath(), "clipboard-interaction-" + Guid.NewGuid().ToString("N"));
         var store = new ClipboardHistoryStore(folder);
         store.Add(new() { Text = "自动回填回归测试", Source = "fixture.exe" });
+        var savedCopies = 0;
+        store.Changed += (_, _) => Interlocked.Increment(ref savedCopies);
         var copies = 0;
         var pastes = 0;
         var pasteResult = true;
@@ -43,16 +45,23 @@ public sealed partial class ScreenTranslateShellTests
             Assert.Equal(1, copies);
             Assert.Equal(1, pastes);
             Assert.False(window.IsVisible);
+            PumpUntil(() => Volatile.Read(ref savedCopies) == 1);
 
             // 鼠标点击正文与 Enter 使用同一动作，不需要先右键选择“粘贴”。
-            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing); window.UpdateLayout();
+            window.ShowPanel();
             var list = (ListBox)window.FindName("HistoryList");
+            PumpUntil(() =>
+            {
+                window.UpdateLayout();
+                return !window.IsRefreshing && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem;
+            });
             var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
             var body = Visuals<TextBlock>(item).First(t => t.Text == "自动回填回归测试");
             body.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
                 { RoutedEvent = Mouse.PreviewMouseUpEvent });
             PumpUntil(() => !window.IsBusy);
             Assert.Equal(2, pastes); Assert.False(window.IsVisible);
+            PumpUntil(() => Volatile.Read(ref savedCopies) == 2);
 
             window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
             var autoPaste = (MenuItem)window.FindName("AutoPasteMenuItem");
@@ -73,6 +82,7 @@ public sealed partial class ScreenTranslateShellTests
             Assert.False(SettingsService.Parse(File.ReadAllText(settingsPath)).ClipboardHistoryEnabled);
             Assert.NotEmpty(store.Read());
             VerifyPausedClipboardCapture(store, settings);
+            PumpUntil(() => !window.IsRefreshing && list.Items.Count == 2);
 
             pasteResult = false;
             action = window.ActivateSelectedAsync(); PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
@@ -129,6 +139,7 @@ public sealed partial class ScreenTranslateShellTests
         var list = (ListBox)window.FindName("HistoryList");
         var shown = false;
         window.ContentRendered += (_, _) => shown = true;
+        Window? competingWindow = null;
         try
         {
             ClipboardHistoryWindow.Open();
@@ -141,6 +152,11 @@ public sealed partial class ScreenTranslateShellTests
                 Assert.Contains("加载", ((TextBlock)window.FindName("EmptyTitle")).Text);
                 query.Text = "首次";
                 Assert.Equal("首次", query.Text);
+                window.SetWindowPinned(true);
+                competingWindow = new Window { Width = 140, Height = 75, ShowInTaskbar = false };
+                competingWindow.Show();
+                KeyboardForeground.Activate(competingWindow);
+                PumpUntil(() => competingWindow.IsActive && !query.IsKeyboardFocusWithin);
                 release.Set(); holding.GetAwaiter().GetResult();
             }
             if (cancel)
@@ -152,6 +168,14 @@ public sealed partial class ScreenTranslateShellTests
                 ClipboardHistoryWindow.Open();
             }
             PumpUntil(() => shown && !window.IsRefreshing && !window.IsBusy);
+            if (competingWindow is not null)
+            {
+                // 模拟用户切回面板继续刚才的搜索，再在真正属于搜索框的焦点上发送 Enter。
+                KeyboardForeground.Activate(window);
+                PumpUntil(() => window.IsActive);
+                Keyboard.Focus(query);
+                Assert.True(query.IsKeyboardFocusWithin);
+            }
             window.UpdateLayout();
             if (click)
             {
@@ -171,6 +195,7 @@ public sealed partial class ScreenTranslateShellTests
         finally
         {
             release.Set(); holding.GetAwaiter().GetResult();
+            competingWindow?.Close();
             ClipboardHistoryWindow.Shutdown();
             pending.SetValue(loader, previousStore); Directory.Delete(folder, true);
         }

@@ -159,6 +159,27 @@ public sealed partial class ScreenTranslateShellTests
             scroll.ScrollToTop();
             PumpUntil(() => scroll.VerticalOffset == 0);
             window.Dismiss();
+            var outside = other.PointToScreen(new Point(30, 30));
+            Assert.True(HoverSetCursorPos((int)outside.X, (int)outside.Y));
+            KeyboardForeground.Activate(other);
+            PumpUntil(() => other.IsActive && !window.IsMouseOver);
+            window.ToggleVisibility();
+            Assert.Equal(handle, NativePasteGetForeground());
+            PumpUntil(() => !window.IsRefreshing && list.IsEnabled);
+            Assert.False(list.IsMouseOver);
+            // 移入后立即通过系统输入队列滚动一格，全程不点击。
+            var listPoint = new System.Drawing.Point((int)inside.X, (int)inside.Y);
+            Assert.True(HoverSetCursorPos(listPoint.X, listPoint.Y));
+            Assert.Equal(handle, HoverWindowFromPoint(listPoint));
+            Assert.Equal(1u, HoverSendInput(1, new HoverInput { Data = -120, Flags = 0x0800 }, Marshal.SizeOf<HoverInput>()));
+            PumpUntil(() => scroll.VerticalOffset > 0);
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            Assert.Equal(offset, scroll.VerticalOffset);
+            Assert.Equal(0, copies);
+
+            scroll.ScrollToTop();
+            PumpUntil(() => scroll.VerticalOffset == 0);
+            window.Dismiss();
             PumpUntil(() => !window.IsMouseOver);
             window.ToggleVisibility();
             Assert.Equal(handle, NativePasteGetForeground());
@@ -267,4 +288,17 @@ public sealed partial class ScreenTranslateShellTests
     private static extern bool HoverGetCursorPos(out System.Drawing.Point point);
     [DllImport("user32.dll", EntryPoint = "PostMessageW")]
     private static extern bool HoverPostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "WindowFromPoint")]
+    private static extern IntPtr HoverWindowFromPoint(System.Drawing.Point point);
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct HoverInput
+    {
+        [FieldOffset(16)] public int Data;
+        [FieldOffset(20)] public uint Flags;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SendInput")]
+    private static extern uint HoverSendInput(uint count, in HoverInput input, int size);
 }

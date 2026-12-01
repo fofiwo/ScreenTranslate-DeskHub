@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.Windows.Documents;
 using OverTranslate.Services.Lan;
+using OverTranslate.Services.Library;
 using Clipboard = System.Windows.Clipboard;
 using DataFormats = System.Windows.DataFormats;
 using DataObject = System.Windows.DataObject;
@@ -157,13 +158,42 @@ internal static class ClipboardContent
         return data;
     }
 
-    public static async Task CopyAsync(ClipboardRecord record, ClipboardHistoryStore store)
+    public static async Task CopyAsync(ClipboardRecord record, ClipboardHistoryStore store, IntPtr owner, CancellationToken token)
     {
+        if (record.Text.Length > 0 && record.Html.Length == 0 && record.Rtf.Length == 0
+            && record.Files.Length == 0 && !record.HasImage)
+        {
+            await Task.Run(() => WritePlainTextAsync(record, owner, token), token);
+            return;
+        }
         var data = await BuildDataAsync(record, store);
         for (var attempt = 0; ; attempt++)
         {
             try { Clipboard.SetDataObject(data, true); return; }
             catch (ExternalException) when (attempt < 5) { await Task.Delay(40 * (attempt + 1)); }
+        }
+    }
+
+    private static async Task WritePlainTextAsync(ClipboardRecord record, IntPtr owner, CancellationToken token)
+    {
+        if (owner == IntPtr.Zero) throw new InvalidOperationException("剪贴板窗口已关闭。");
+        var format = (uint)DataFormats.GetDataFormat(HistoryOrigin).Id;
+        var marker = System.Text.Encoding.UTF8.GetBytes(record.Id);
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                // 正文和防回录标记在同一次原生写入中发布，跳过 WPF 的 OLE 设置与刷新。
+                LibraryClipboard.SetText(record.Text, owner, () => LibraryClipboard.SetBytes(format, marker));
+                return;
+            }
+            catch (ExternalException ex) when (ex.ErrorCode == LibraryClipboard.ClipboardBusy
+                && Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(1250))
+            {
+                await Task.Delay(25, token).ConfigureAwait(false);
+            }
         }
     }
 }

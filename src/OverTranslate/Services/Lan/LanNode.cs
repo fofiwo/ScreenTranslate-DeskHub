@@ -587,6 +587,11 @@ internal sealed class LanNode : IAsyncDisposable
         if (canSend is not null && !canSend())
         {
             gate.Release();
+            if (clipboardFiles && existing is { } batch)
+            {
+                RecordActivity(batch with { State = SyncState.Cancelled });
+                return false;
+            }
             throw new OperationCanceledException("复制内容或接收设备已变化，未发送排队内容。", token);
         }
         if (kind == "library" && !LibraryEnabled || (kind is "text" or "image") && !ClipboardEnabled)

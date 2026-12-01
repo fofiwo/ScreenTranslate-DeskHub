@@ -169,6 +169,11 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyUpdateEntries();
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_POINTER_ONLY") == "1")
+                {
+                    VerifyClipboardPointerActivation();
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_HOVER_ONLY") == "1")
                 {
                     VerifyClipboardImageHoverPlacement();
@@ -184,6 +189,11 @@ public sealed partial class ScreenTranslateShellTests
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_DRAG_ONLY") == "1")
                 {
                     VerifyClipboardDragOut();
+                    return;
+                }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_WRITE_PERF_ONLY") == "1")
+                {
+                    VerifyClipboardWriteUnderContention();
                     return;
                 }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_INTERACTION_ONLY") == "1")

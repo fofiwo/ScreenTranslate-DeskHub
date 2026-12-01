@@ -185,6 +185,51 @@ public sealed partial class ScreenTranslateShellTests
         }
         finally { window.CloseForTests(); }
         VerifyPromptTagLayoutAndHover(directory);
+        VerifyPromptHoverPlacement(directory);
+    }
+
+    private static void VerifyPromptHoverPlacement(string directory)
+    {
+        var store = new LibraryStore(System.IO.Path.Combine(directory, "hover-placement", "library.json"));
+        var body = string.Join("\n", Enumerable.Repeat("用于验证悬停预览定位的长正文。", 80));
+        var state = new LibraryState
+        {
+            Prompts = Enumerable.Range(1, 12).Select(i => new LibraryPrompt { Title = $"提示词 {i:00}", Content = body }).ToList()
+        };
+        var window = new LibraryWindow(store, initialState: state)
+        { Left = -10000, Top = -10000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+        try
+        {
+            window.Height = window.MinHeight;
+            window.Show();
+            var list = (ListBox)window.FindName("PromptList");
+            var host = (Canvas)window.FindName("PromptHoverHost");
+            var card = (Border)window.FindName("PromptHoverCard");
+            var showHover = typeof(LibraryWindow).GetMethod("ShowPromptHover", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+            (double RowTop, Rect CardBounds) OpenHover(int index)
+            {
+                var item = list.Items[index];
+                list.ScrollIntoView(item);
+                window.UpdateLayout();
+                var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromItem(item));
+                showHover.Invoke(window, [row]);
+                window.UpdateLayout();
+                return (row.TranslatePoint(new System.Windows.Point(), host).Y,
+                    card.TransformToAncestor(host).TransformBounds(new Rect(card.RenderSize)));
+            }
+
+            var bottom = OpenHover(list.Items.Count - 1);
+            Assert.True(bottom.RowTop + bottom.CardBounds.Height > host.ActualHeight, "The bottom row must need an upward adjustment.");
+            Assert.True(bottom.CardBounds.Top < bottom.RowTop, "The card must move above the bottom row's top edge.");
+            Assert.InRange(host.ActualHeight - bottom.CardBounds.Bottom, 2, 6);
+
+            window.Height = 760;
+            var top = OpenHover(0);
+            Assert.True(top.RowTop + top.CardBounds.Height < host.ActualHeight, "The top row must have room for the full card.");
+            Assert.InRange(top.CardBounds.Top - top.RowTop, -1, 1);
+        }
+        finally { window.CloseForTests(); }
     }
 
     private static void VerifyPromptTagLayoutAndHover(string directory)

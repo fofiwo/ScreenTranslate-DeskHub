@@ -65,6 +65,7 @@ internal sealed class LanClipboardSync : IDisposable
     private long _retryUntil;
     private CancellationTokenSource? _publishRequest;
     private CancellationTokenSource? _fileRequest;
+    private CancellationTokenSource? _filePreparation;
     private volatile LanClipboardFileTypes _fileTypes;
     private int _fileVersion;
     public LanClipboardFileTypes FileTypes
@@ -124,6 +125,7 @@ internal sealed class LanClipboardSync : IDisposable
             var sequence = _sequence();
             if (_pendingPeer.Length > 0 && sequence == _pendingSequence) return;
             _pendingSequence = sequence; _pendingPeer = _node.ClipboardPeerKey;
+            Interlocked.Exchange(ref _filePreparation, null)?.Cancel();
             _retryUntil = Environment.TickCount64 + 20_000;
             _dirty = true; _timer.Stop(); _timer.Start();
         }
@@ -230,8 +232,12 @@ internal sealed class LanClipboardSync : IDisposable
         _fileRequest?.Cancel();
         using var request = new CancellationTokenSource();
         _fileRequest = request;
+        Volatile.Write(ref _filePreparation, request);
         bool SameConnection() => !request.IsCancellationRequested && Enabled && !_disposed
             && _node.ConnectionVersion == connection && _node.ClipboardPeerKey == peer;
+        // 取得文件发送门后，传输沿用现有的分块确认与取消规则。
+        bool BeginSending() => latest() && SameConnection()
+            && ReferenceEquals(Interlocked.CompareExchange(ref _filePreparation, null, request), request);
         try
         {
             if (!_node.SupportsClipboardFiles)
@@ -239,21 +245,28 @@ internal sealed class LanClipboardSync : IDisposable
                 Notice?.Invoke(this, "对方版本不支持复制文件同步。");
                 return;
             }
-            var files = await Task.Run(() => paths.Where(File.Exists).Take(LanClipboardFiles.MaxCount + 1).ToArray(), request.Token);
+            var files = await Task.Run(() => paths.Where(path =>
+            {
+                request.Token.ThrowIfCancellationRequested();
+                return File.Exists(path);
+            }).Take(LanClipboardFiles.MaxCount + 1).ToArray(), request.Token);
             if (files.Length == 0 || !latest() || !SameConnection()) return;
             Notice?.Invoke(this, "正在同步复制的文件…");
-            var accepted = await _node.SendClipboardFilesAsync(files, request.Token, () => latest() && SameConnection());
-            if (SameConnection())
+            var accepted = await Task.Run(() => _node.SendClipboardFilesAsync(files, request.Token, BeginSending), request.Token);
+            if (SameConnection() && latest())
                 Notice?.Invoke(this, accepted ? "对方已同步其启用的文件类型。" : "对方未将文件写入剪贴板，请检查对方设置或同步记录。");
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex)
+        catch (Exception)
         {
-            if (!SameConnection()) return;
-            _node.ReportPreparationFailure(SyncKind.Files, ex);
+            if (!SameConnection() || !latest()) return;
             Notice?.Invoke(this, "复制的文件同步失败，请查看同步记录。");
         }
-        finally { if (ReferenceEquals(_fileRequest, request)) _fileRequest = null; }
+        finally
+        {
+            Interlocked.CompareExchange(ref _filePreparation, null, request);
+            if (ReferenceEquals(_fileRequest, request)) _fileRequest = null;
+        }
     }
 
     internal LanClipboardFileReception? PrepareFileReception()

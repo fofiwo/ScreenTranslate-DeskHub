@@ -307,6 +307,55 @@ public sealed partial class LanClipboardCaptureTests
     });
 
     [Fact]
+    public void New_text_copy_cancels_preparing_files_without_interrupting_the_connection() => OnSta(async () =>
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lan-clipboard-superseded-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var file = Path.Combine(root, "fixture.txt");
+            File.WriteAllText(file, "test file");
+            await using var host = new LanNode("fixture-host", () => Path.Combine(root, "received"));
+            await using var client = new LanNode("fixture-client", () => "");
+            var journal = new SyncActivityStore(Path.Combine(root, "activities.json"));
+            client.Activities = journal;
+            host.ConfirmPairAsync = (_, _) => Task.FromResult(true);
+            var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.ApplyClipboardAsync = (payload, _) =>
+            {
+                received.TrySetResult(System.Text.Encoding.UTF8.GetString(payload.Bytes));
+                return Task.CompletedTask;
+            };
+            await host.ListenAsync(IPAddress.Loopback, 0);
+            await client.ConnectAsync(IPAddress.Loopback, host.Port, host.PairCode);
+
+            uint sequence = 1;
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            using var sync = new LanClipboardSync(dispatcher, client, () =>
+                Task.FromResult<LanClipboardPayload?>(sequence == 1
+                    ? new("files", [], Files: [file, file])
+                    : new("text", "new copy"u8.ToArray())), () => sequence, listen: false);
+
+            // Preparing is raised before the archive starts. The duplicate paths would fail if preparation proceeds.
+            journal.Changed += (_, _) => dispatcher.Invoke(() =>
+            {
+                if (sequence != 1 || !journal.Snapshot().Any(a => a.Kind == SyncKind.Files && a.State == SyncState.Preparing)) return;
+                sequence++;
+                sync.NotifyClipboardChanged();
+            });
+            sync.NotifyClipboardChanged();
+            Assert.Equal("new copy", await received.Task.WaitAsync(TimeSpan.FromSeconds(8)));
+            await Until(() => journal.Snapshot().Any(a => a.Kind == SyncKind.Files && !a.Active));
+            var batch = Assert.Single(journal.Snapshot().Where(a => a.Kind == SyncKind.Files));
+            Assert.Equal(SyncState.Cancelled, batch.State);
+            Assert.Equal(SyncIssue.None, batch.Issue);
+            Assert.False(Directory.Exists(Path.Combine(root, "received")));
+            Assert.True(client.IsConnected);
+        }
+        finally { Directory.Delete(root, true); }
+    });
+
+    [Fact]
     public void Temporary_null_bitmap_is_retriable_and_file_only_content_stays_local() => OnSta(async () =>
     {
         var delayed = new DataObject(); delayed.SetData(DataFormats.Bitmap, new object());

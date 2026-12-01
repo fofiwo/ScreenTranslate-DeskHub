@@ -64,6 +64,7 @@ public sealed partial class ScreenTranslateShellTests
     private static void VerifyIndependentLibrarySearchPerformance()
     {
         var folder = Path.Combine(Path.GetTempPath(), "library-search-audit-" + Guid.NewGuid());
+        VerifyPromptSearchWithManyTags(folder);
         var store = new LibraryStore(Path.Combine(folder, "library.json"));
         var body = new string('x', 20000);
         var state = new LibraryState
@@ -100,5 +101,36 @@ public sealed partial class ScreenTranslateShellTests
             window.CloseForTests();
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+    }
+
+    private static void VerifyPromptSearchWithManyTags(string folder)
+    {
+        var state = new LibraryState
+        {
+            Prompts = Enumerable.Range(0, 2_000).Select(index => new LibraryPrompt
+            {
+                Id = $"{index}", Title = "测试提示词", Content = "用于验证检索响应",
+                Tags = Enumerable.Range(0, 6).Select(tag => $"标签 {index}-{tag}").ToList()
+            }).ToList()
+        };
+        var store = new LibraryStore(Path.Combine(folder, "tag-search-performance", "library.json"));
+        var window = new LibraryWindow(store, copy: _ => { }, initialState: state);
+        try
+        {
+            var search = (TextBox)window.FindName("PromptSearch");
+            var tags = (ListBox)window.FindName("TagFilters");
+            var source = tags.ItemsSource;
+            Assert.Equal(12_000, tags.Items.Count);
+            search.Text = "不存在";
+            var allocated = GC.GetAllocatedBytesForCurrentThread();
+            search.Text = "仍不存在";
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            Assert.Empty(((ListBox)window.FindName("PromptList")).Items);
+            Assert.Same(source, tags.ItemsSource);
+            Directory.CreateDirectory("artifacts");
+            File.AppendAllText("artifacts/refresh-performance.txt", $"promptSearchWith12000TagsAllocatedBytes={bytes}\n");
+            Assert.True(bytes < 1_000_000, $"未改变分类或标签的搜索分配了 {bytes:N0} 字节。");
+        }
+        finally { window.CloseForTests(); }
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -64,30 +65,50 @@ internal static class OriginalApplicationPaste
         owner.Hide();
         if (IsIconic(target)) ShowWindow(target, 9);
         SetForegroundWindow(target);
-        await Task.Delay(120);
-        if (GetForegroundWindow() == target && IsWindow(target))
-        {
-            GetWindowThreadProcessId(target, out currentProcess);
-            if (currentProcess == process && RestoreFocus(destination)
-                && GetForegroundWindow() == target && await KeyboardInput.SendPasteCheckedAsync()) return true;
-        }
+        await WaitForTargetAsync(() => IsForegroundTarget(destination)
+            && (destination.Focus == IntPtr.Zero || HasFocus(GetFocusThread(destination), destination.Focus)));
+        if (IsForegroundTarget(destination) && RestoreFocus(destination)
+            && GetForegroundWindow() == target && await KeyboardInput.SendPasteCheckedAsync()) return true;
         owner.Show(); owner.Activate();
         return false;
+    }
+
+    // 目标尚在切换时才让出 UI 线程，给 Windows 恢复前台和输入焦点的时间。
+    internal static async Task WaitForTargetAsync(Func<bool> isReady)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (!isReady() && Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(120))
+            await Task.Delay(15);
+    }
+
+    private static bool IsForegroundTarget(Target target) => GetForegroundWindow() == target.Window
+        && GetWindowThreadProcessId(target.Window, out var process) != 0 && process == target.Process;
+
+    private static uint GetFocusThread(Target target)
+    {
+        if (GetAncestor(target.Focus, 2) != target.Window) return 0;
+        var thread = GetWindowThreadProcessId(target.Focus, out var process);
+        return process == target.Process ? thread : 0;
+    }
+
+    private static bool HasFocus(uint thread, IntPtr focus)
+    {
+        var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+        return thread != 0 && GetGUIThreadInfo(thread, ref info) && info.Focus == focus;
     }
 
     private static bool RestoreFocus(Target target)
     {
         if (target.Focus == IntPtr.Zero) return true;
-        if (!IsWindow(target.Focus) || GetAncestor(target.Focus, 2) != target.Window) return false;
-        var thread = GetWindowThreadProcessId(target.Focus, out var process);
-        if (process != target.Process) return false;
+        var thread = GetFocusThread(target);
+        if (thread == 0) return false;
+        if (HasFocus(thread, target.Focus)) return true;
         var current = GetCurrentThreadId();
         var attached = thread != current && AttachThreadInput(current, thread, true);
         try
         {
             SetFocus(target.Focus);
-            var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
-            return GetGUIThreadInfo(thread, ref info) && info.Focus == target.Focus;
+            return HasFocus(thread, target.Focus);
         }
         finally { if (attached) AttachThreadInput(current, thread, false); }
     }

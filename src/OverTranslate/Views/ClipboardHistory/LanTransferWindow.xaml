@@ -60,7 +60,7 @@
    </StackPanel>
   </Grid>
   <TextBlock Text="复制文件自动同步" FontWeight="SemiBold" Margin="0,0,0,6"/>
-  <TextBlock Text="在两台电脑为彼此勾选文件类型。资源管理器中按 Ctrl+C 后，两端均勾选的文件会保存到对方的接收文件夹，对方可直接按 Ctrl+V。每批最多 100 个文件、256 MB。设置随记住的设备保存。"
+  <TextBlock Text="配对连接后，在两台电脑为彼此勾选文件类型。资源管理器中按 Ctrl+C 后，两端均勾选的文件会保存到对方的接收文件夹，对方可直接按 Ctrl+V。每批最多 100 个文件、256 MB。设置随记住的设备保存。"
              TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" Margin="0,0,0,8"/>
   <WrapPanel x:Name="ClipboardFileTypesPanel" Margin="0,0,0,14">
    <CheckBox Content="图片" Tag="Images" ToolTip="PNG、JPG、GIF、BMP、WebP、TIFF、HEIC、AVIF" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>

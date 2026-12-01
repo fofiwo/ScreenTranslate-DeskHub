@@ -203,7 +203,7 @@ public partial class ClipboardHistoryWindow : Window
         Func<System.Windows.IDataObject, System.Windows.DragDropEffects, System.Windows.DragDropEffects>? drag = null)
     {
         _store = store;
-        _copy = copy ?? (record => ClipboardContent.CopyAsync(record, store));
+        _copy = copy ?? (record => ClipboardContent.CopyAsync(record, store, _windowSource?.Handle ?? IntPtr.Zero, _lifetime.Token));
         _paste = paste is null ? target => OriginalApplicationPaste.PasteAsync(this, target) : _ => paste();
         _drag = drag ?? ((data, effects) => System.Windows.DragDrop.DoDragDrop(HistoryList, data, effects));
         _settings = settings ?? SettingsService.Instance.Current;
@@ -231,6 +231,7 @@ public partial class ClipboardHistoryWindow : Window
         });
         IsVisibleChanged += (_, _) =>
         {
+            UpdateWheelHook();
             if (IsVisible) { _timeTimer.Start(); RefreshVisibleTimes(HistoryList); RefreshViews(); }
             else { CloseHoverPreview(); ++_previewVersion; ++_historyDragVersion; _historyDragCandidate = null; _timeTimer.Stop(); PreviewPanel.Visibility = Visibility.Collapsed; PreviewImage.Source = null; PreviewText.Clear(); }
         };
@@ -242,6 +243,7 @@ public partial class ClipboardHistoryWindow : Window
         Closed += (_, _) =>
         {
             _closed = true; CloseHoverPreview(); _lifetime.Cancel(); _timeTimer.Stop(); _store.Changed -= Store_Changed;
+            UpdateWheelHook();
             ClipboardHistoryRuntime.StatusChanged -= Store_Changed;
             foreach (var card in IncomingRequestsPanel.Children.OfType<FileReceiveCard>()) card.Reject();
             _windowSource?.RemoveHook(WindowMessage); _windowSource = null;
@@ -941,23 +943,12 @@ public partial class ClipboardHistoryWindow : Window
             _rememberPlacement = true;
             Dispatcher.BeginInvoke(() => { if (!_closed) SavePlacement(); });
         }
-        else if (message == 0x020A && IsVisible && HistoryList.IsVisible && HistoryList.IsEnabled
-            && !HistoryList.IsMouseOver && Mouse.Captured is null)
+        else if (message == WheelMessage && !HistoryList.IsMouseOver)
         {
             // 窗口出现在静止的鼠标下时，首条滚轮可能先于 WPF 的鼠标位置更新。
-            // 用消息自带的屏幕坐标命中列表，再交给原有 ScrollViewer 处理。
             var coordinates = lparam.ToInt64();
-            var point = PointFromScreen(new Point(unchecked((short)coordinates), unchecked((short)(coordinates >> 16))));
-            if (VisualTreeHelper.HitTest(this, point)?.VisualHit is Visual hit
-                && (hit == HistoryList || hit.IsDescendantOf(HistoryList))
-                && FindScrollViewer(HistoryList) is { } scroll)
-            {
-                var delta = unchecked((short)(wparam.ToInt64() >> 16));
-                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
-                { RoutedEvent = Mouse.MouseWheelEvent };
-                scroll.RaiseEvent(wheel);
-                handled = wheel.Handled;
-            }
+            if (ScrollUnderPointer(unchecked((short)coordinates), unchecked((short)(coordinates >> 16))) is { } scroll)
+                handled = ScrollWithWheel(scroll, unchecked((short)(wparam.ToInt64() >> 16)));
         }
         return IntPtr.Zero;
     }

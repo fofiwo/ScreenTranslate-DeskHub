@@ -58,17 +58,27 @@ internal static class KeyboardInput
 
     internal static async Task<bool> SendPasteCheckedAsync()
     {
-        var press = new List<INPUT>();
-        foreach (var modifier in new ushort[] { VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_CONTROL })
-            press.Add(Key(modifier, up: true));
-        press.Add(Key(VK_CONTROL, up: false)); press.Add(Key(VK_V, up: false));
+        var press = BuildPastePress(modifier => GetAsyncKeyState(modifier) < 0);
         var release = new[] { Key(VK_V, up: true), Key(VK_CONTROL, up: true) };
         var accepted = false;
         await HoldChordAsync(
-            () => accepted = SendInput((uint)press.Count, press.ToArray(), Marshal.SizeOf<INPUT>()) == press.Count,
+            () => accepted = SendInput((uint)press.Length, press, Marshal.SizeOf<INPUT>()) == press.Length,
             () => Task.Delay(ChordHold),
             () => accepted &= SendInput((uint)release.Length, release, Marshal.SizeOf<INPUT>()) == release.Length);
         return accepted;
+    }
+
+    internal static INPUT[] BuildPastePress(Func<ushort, bool> isDown)
+    {
+        var press = new List<INPUT>();
+        // 未按下的 Alt 收到松开事件也可能唤起应用菜单，记事本会因此忽略随后的 Ctrl+V。
+        foreach (var modifier in new ushort[] { VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_CONTROL })
+        {
+            if (isDown(modifier)) press.Add(Key(modifier, up: true));
+        }
+        press.Add(Key(VK_CONTROL, up: false));
+        press.Add(Key(VK_V, up: false));
+        return press.ToArray();
     }
 
     /// <summary>Keeps an injected chord down long enough to cross a frame boundary.</summary>
@@ -161,4 +171,6 @@ internal static class KeyboardInput
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int virtualKey);
 }

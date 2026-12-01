@@ -39,6 +39,9 @@ public partial class LibraryWindow : Window
     private readonly HashSet<string> _summarizing = [];
     private readonly HashSet<string> _selectedTags = [];
     private IReadOnlyList<TagChoice> _tagChoices = [];
+    private List<LibraryPrompt>? _promptMetadataSnapshot;
+    private string? _tagCategory;
+    private int _tagCategoryPromptCount;
     internal sealed record TagChoice(string Name, int Count)
     {
         public string Label => $"{Name} · {Count} 条提示词";
@@ -477,17 +480,15 @@ public partial class LibraryWindow : Window
             // 搜索、筛选和追加列表只使用界面快照，写入完成及同步通知才重新读盘。
             var state = _viewState;
             RefreshCategoryFilter();
-            _promptOrder = state.Prompts.Select((p, index) => (p.Id, index))
-                .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().index);
             var promptId = (PromptList.SelectedItem as LibraryPrompt)?.Id;
-            var categoryPrompts = _activeCategory is null ? state.Prompts : state.Prompts.Where(p => p.Category == _activeCategory).ToList();
-            RefreshTagChoices(categoryPrompts);
+            RefreshPromptMetadata();
+            RefreshTagSelectionLabel();
             var filtered = LibraryStore.FilterPrompts(state, PromptSearch.Text, _selectedTags, _activeCategory).ToList();
             if (!_appendPrompts) { HidePromptHover(); _promptItems.Clear(); }
             var known = _promptItems.Select(p => p.Id).ToHashSet();
             foreach (var p in filtered.Take(_visiblePrompts)) if (known.Add(p.Id)) _promptItems.Add(p);
             PromptList.SelectedItem = _promptItems.FirstOrDefault(p => p.Id == promptId) ?? _promptItems.FirstOrDefault();
-            PromptCount.Text = $"显示 {filtered.Count} / {categoryPrompts.Count} 条提示词";
+            PromptCount.Text = $"显示 {filtered.Count} / {_tagCategoryPromptCount} 条提示词";
             SearchAllPrompts.Visibility = filtered.Count == 0 && _activeCategory is not null ? Visibility.Visible : Visibility.Collapsed;
             PromptEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             PromptEmpty.Text = state.Prompts.Count == 0 ? "还没有提示词，点击右上角新建。" : "没有匹配的提示词，请调整搜索或标签。";
@@ -495,17 +496,32 @@ public partial class LibraryWindow : Window
         finally { _loading = false; _appendPrompts = false; RefreshCategoryDetail(); }
     }
 
-    private void RefreshTagChoices(List<LibraryPrompt> categoryPrompts)
+    private void RefreshPromptMetadata()
     {
+        var prompts = _viewState.Prompts;
+        if (ReferenceEquals(prompts, _promptMetadataSnapshot) && _activeCategory == _tagCategory) return;
+        if (!ReferenceEquals(prompts, _promptMetadataSnapshot))
+        {
+            _promptOrder = new(prompts.Count);
+            for (var index = 0; index < prompts.Count; index++) _promptOrder.TryAdd(prompts[index].Id, index);
+        }
+        var categoryPrompts = _activeCategory is null ? prompts : prompts.Where(p => p.Category == _activeCategory).ToList();
         _tagChoices = categoryPrompts.SelectMany(p => p.Tags.Distinct()).GroupBy(tag => tag)
             .OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.CurrentCulture)
             .Select(group => new TagChoice(group.Key, group.Count())).ToList();
         _selectedTags.IntersectWith(_tagChoices.Select(tag => tag.Name));
+        RefreshVisibleTagChoices();
+        _promptMetadataSnapshot = prompts;
+        _tagCategory = _activeCategory;
+        _tagCategoryPromptCount = categoryPrompts.Count;
+    }
+
+    private void RefreshTagSelectionLabel()
+    {
         TagFilterLabel.Text = _selectedTags.Count == 0
             ? $"细分标签 · {_tagChoices.Count}"
             : $"细分标签 · {_tagChoices.Count}（已选 {_selectedTags.Count}）";
         ClearTagSelection.IsEnabled = _selectedTags.Count > 0;
-        RefreshVisibleTagChoices();
     }
 
     private void RefreshVisibleTagChoices()
@@ -557,7 +573,15 @@ public partial class LibraryWindow : Window
         foreach (TagChoice tag in e.AddedItems) _selectedTags.Add(tag.Name);
         _visiblePrompts = 30; RefreshPromptViews();
     }
-    private void ClearTags_Click(object sender, RoutedEventArgs e) { _selectedTags.Clear(); _visiblePrompts = 30; RefreshPromptViews(); }
+    private void ClearTags_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedTags.Clear();
+        _loading = true;
+        try { TagFilters.UnselectAll(); }
+        finally { _loading = false; }
+        _visiblePrompts = 30;
+        RefreshPromptViews();
+    }
     private void CompleteTagFilters_Click(object sender, RoutedEventArgs e) => CloseTagFilters();
     private void CloseTagFilters()
     {

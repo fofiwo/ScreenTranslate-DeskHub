@@ -313,14 +313,15 @@
         </Grid>
        </Grid>
       </Border>
-      <Canvas x:Name="PromptHoverHost" Grid.Column="1" ClipToBounds="True" SizeChanged="PromptHoverHost_SizeChanged"
+      <Canvas x:Name="PromptHoverHost" Grid.Column="1" ClipToBounds="True" SizeChanged="PromptHover_SizeChanged"
               IsVisibleChanged="PromptHoverHost_IsVisibleChanged">
        <Canvas.Style>
         <Style TargetType="Canvas">
          <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=TagFilterToggle}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
         </Style>
        </Canvas.Style>
-       <Border x:Name="PromptHoverCard" Visibility="Collapsed" MouseEnter="PromptHoverCard_MouseEnter" MouseLeave="PromptHoverCard_MouseLeave"
+       <Border x:Name="PromptHoverCard" Visibility="Collapsed" SizeChanged="PromptHover_SizeChanged"
+               MouseEnter="PromptHoverCard_MouseEnter" MouseLeave="PromptHoverCard_MouseLeave"
                Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppBorder}"
                BorderThickness="2" CornerRadius="8" Padding="12,10" Focusable="False">
         <Grid>

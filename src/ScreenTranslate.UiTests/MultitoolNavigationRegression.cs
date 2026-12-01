@@ -113,6 +113,12 @@ public sealed partial class ScreenTranslateShellTests
             {
                 ApplyTheme(System.Windows.Application.Current, "Dark");
                 Render(shell, "multitool-screenshot-dark", 1100, 680);
+                var foreground = Assert.IsType<System.Windows.Media.SolidColorBrush>(screenshotPage.FindResource("ProductNavy"));
+                foreach (var name in new[] { "ScreenshotInstructions", "ScreenshotShortcutText", "AvailabilityText" })
+                {
+                    var text = Assert.IsType<TextBlock>(screenshotPage.FindName(name));
+                    Assert.Equal(foreground.Color, Assert.IsType<System.Windows.Media.SolidColorBrush>(text.Foreground).Color);
+                }
             }
             finally { ApplyTheme(System.Windows.Application.Current, "Light"); }
             ((Button)screenshotPage.FindName("ShortcutSettingsButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

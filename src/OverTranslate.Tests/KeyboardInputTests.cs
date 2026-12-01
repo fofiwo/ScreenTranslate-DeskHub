@@ -14,6 +14,25 @@ namespace OverTranslate.Tests;
 public class KeyboardInputTests
 {
     [Fact]
+    public void History_paste_does_not_release_modifiers_that_are_already_up()
+    {
+        var press = KeyboardInput.BuildPastePress(_ => false);
+
+        Assert.Equal(new[] { KeyboardInput.VK_CONTROL, KeyboardInput.VK_V }, press.Select(input => input.u.ki.wVk));
+        Assert.All(press, input => Assert.Equal(0u, input.u.ki.dwFlags));
+    }
+
+    [Fact]
+    public void History_paste_releases_a_held_modifier_before_pressing_the_chord()
+    {
+        var press = KeyboardInput.BuildPastePress(key => key == KeyboardInput.VK_SHIFT);
+
+        Assert.Equal(new[] { KeyboardInput.VK_SHIFT, KeyboardInput.VK_CONTROL, KeyboardInput.VK_V },
+            press.Select(input => input.u.ki.wVk));
+        Assert.Equal(new uint[] { 2, 0, 0 }, press.Select(input => input.u.ki.dwFlags));
+    }
+
+    [Fact]
     public async Task The_chord_is_released_only_after_its_hold_interval()
     {
         var events = new List<string>();

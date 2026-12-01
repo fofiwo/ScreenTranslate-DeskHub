@@ -10,12 +10,12 @@
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,18,0" TextElement.Foreground="{DynamicResource ProductNavy}">
                     <TextBlock Text="框选后编辑，复制即用" FontSize="26" FontWeight="Bold"/>
-                    <TextBlock Text="拖出截图范围，再用矩形、箭头、画笔、文字或马赛克标注。" Style="{StaticResource ProductHint}" Margin="0,10,0,18"/>
+                    <TextBlock x:Name="ScreenshotInstructions" Text="拖出截图范围，再用矩形、箭头、画笔、文字或马赛克标注。" Style="{StaticResource ProductHint}" Foreground="{DynamicResource ProductNavy}" Margin="0,10,0,18"/>
                     <WrapPanel>
                         <Button x:Name="StartScreenshotButton" Content="开始截图" Style="{StaticResource ProductButton}" Click="Screenshot_Click" ToolTipService.ShowOnDisabled="True"/>
-                        <TextBlock x:Name="ScreenshotShortcutText" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppTextSecondary}"/>
+                        <TextBlock x:Name="ScreenshotShortcutText" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ProductNavy}"/>
                     </WrapPanel>
-                    <TextBlock x:Name="AvailabilityText" Style="{StaticResource ProductHint}" Margin="0,12,0,0"/>
+                    <TextBlock x:Name="AvailabilityText" Style="{StaticResource ProductHint}" Foreground="{DynamicResource ProductNavy}" Margin="0,12,0,0"/>
                 </StackPanel>
                 <ContentControl Grid.Column="1" Content="［ ］" ContentTemplate="{StaticResource ProductRetroMonitor}"
                                 VerticalAlignment="Center" Focusable="False" IsHitTestVisible="False"/>
@@ -34,7 +34,7 @@
                 <Border Grid.Column="2" Background="{DynamicResource AppHeaderBg}" BorderBrush="{DynamicResource ProductInk}" BorderThickness="2" CornerRadius="14" Padding="20">
                 <StackPanel>
                     <TextBlock Text="屏幕取色" Style="{StaticResource ProductSectionTitle}"/>
-                    <TextBlock Text="进入截图后移动鼠标，查看当前位置的 HEX 与 RGB。按 C 复制色值并保留截图界面，默认 #RRGGBB，轻按 Shift 切换 HEX／RGB；文字编辑时 C 正常输入。" Style="{StaticResource ProductHint}"/>
+                    <TextBlock Text="进入截图后移动鼠标，查看当前位置的 HEX 与 RGB。按 C 复制色值，成功后关闭截图。默认 #RRGGBB，轻按 Shift 切换 HEX／RGB；文字编辑时 C 正常输入。" Style="{StaticResource ProductHint}"/>
                     <Button x:Name="PickColorButton" Content="进入截图取色" Style="{StaticResource ProductSecondaryButton}" Click="Screenshot_Click" HorizontalAlignment="Left" Margin="0,14,0,0" ToolTipService.ShowOnDisabled="True"/>
                 </StackPanel>
                 </Border>

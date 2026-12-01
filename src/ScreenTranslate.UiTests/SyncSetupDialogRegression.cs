@@ -58,6 +58,51 @@ public sealed partial class ScreenTranslateShellTests
         finally { window.Close(); }
 
         VerifySyncSetupPreferenceFailure();
+        VerifyUnrememberedFileSyncSettings();
+    }
+
+    private static void VerifyUnrememberedFileSyncSettings()
+    {
+        var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "lan-file-settings-" + Guid.NewGuid());
+        System.IO.Directory.CreateDirectory(directory);
+        var preferencesPath = System.IO.Path.Combine(directory, "preferences.json");
+        new LanPreferences(directory, AutoSync: true, AutoSyncLibrary: false).Save(preferencesPath);
+        var transfer = new LanTransferWindow(preferencesPath, readAddresses: () => []);
+        var node = Assert.IsType<LanNode>(typeof(LanTransferWindow).GetField("_node",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(transfer));
+        var panel = (Panel)transfer.FindName("ClipboardFileTypesPanel");
+        var box = panel.Children.OfType<CheckBox>().First();
+        var first = new LanNode("first fixture", () => directory);
+        var second = new LanNode("second fixture", () => directory);
+        void Complete(Task task)
+        {
+            PumpUntil(() => task.IsCompleted);
+            task.GetAwaiter().GetResult();
+        }
+        try
+        {
+            ((CheckBox)transfer.FindName("RememberDeviceBox")).IsChecked = false;
+            Assert.False(panel.IsEnabled);
+            foreach (var peer in new[] { first, second })
+            {
+                peer.ConfirmPairAsync = (_, _) => Task.FromResult(true);
+                Complete(peer.ListenAsync(System.Net.IPAddress.Loopback, 0));
+                Complete(node.ConnectAsync(System.Net.IPAddress.Loopback, peer.Port, peer.PairCode));
+                PumpUntil(() => panel.IsEnabled);
+                Assert.False(box.IsChecked);
+                box.IsChecked = true;
+                Complete(node.StopAsync());
+                PumpUntil(() => !panel.IsEnabled);
+                Assert.False(box.IsChecked);
+            }
+        }
+        finally
+        {
+            Complete(transfer.ShutdownAsync());
+            Complete(first.DisposeAsync().AsTask());
+            Complete(second.DisposeAsync().AsTask());
+            System.IO.Directory.Delete(directory, true);
+        }
     }
 
     private static void VerifySyncSetupPreferenceFailure()

@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using OverTranslate.Services.Library;
-using Size = System.Windows.Size;
 
 namespace OverTranslate.Views.Library;
 
@@ -65,9 +64,8 @@ public partial class LibraryWindow
         if (_hoverRow is null) return;
         PromptHoverCard.Width = Math.Clamp(PromptHoverHost.ActualWidth - 2 * PromptHoverInset, 0, 440);
         PromptHoverCard.MaxHeight = Math.Clamp(PromptHoverHost.ActualHeight - 2 * PromptHoverInset, 0, 300);
-        PromptHoverCard.Measure(new Size(PromptHoverCard.Width, PromptHoverCard.MaxHeight));
         var rowTop = _hoverRow.TranslatePoint(new System.Windows.Point(0, 0), PromptHoverHost).Y;
-        var limit = Math.Max(PromptHoverInset, PromptHoverHost.ActualHeight - PromptHoverCard.DesiredSize.Height - PromptHoverInset);
+        var limit = Math.Max(PromptHoverInset, PromptHoverHost.ActualHeight - PromptHoverCard.ActualHeight - PromptHoverInset);
         Canvas.SetLeft(PromptHoverCard, PromptHoverInset);
         Canvas.SetTop(PromptHoverCard, Math.Clamp(rowTop, PromptHoverInset, limit));
     }
@@ -82,7 +80,7 @@ public partial class LibraryWindow
     {
         if (_hoverRow is not null) _promptHoverCloseTimer.Start();
     }
-    private void PromptHoverHost_SizeChanged(object sender, SizeChangedEventArgs e) => PositionPromptHover();
+    private void PromptHover_SizeChanged(object sender, SizeChangedEventArgs e) => PositionPromptHover();
     private void PromptHoverHost_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (PromptHoverHost is { IsVisible: false }) HidePromptHover();
