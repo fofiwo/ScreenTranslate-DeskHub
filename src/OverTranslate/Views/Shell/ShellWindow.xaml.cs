@@ -635,6 +635,12 @@ public partial class ShellWindow : Window
         PreferencesPage.ShowQuickTools();
     }
 
+    internal void ShowClipboardSettings()
+    {
+        Navigate(ShellPage.Settings);
+        PreferencesPage.ShowClipboardSettings();
+    }
+
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => ShowAiSettings();
 
     public void ShowAiSettings()

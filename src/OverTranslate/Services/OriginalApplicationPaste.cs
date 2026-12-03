@@ -55,21 +55,24 @@ internal static class OriginalApplicationPaste
 
     public static Task<bool> PasteAsync(Window owner) => PasteAsync(owner, CaptureTarget());
 
-    internal static async Task<bool> PasteAsync(Window owner, Target destination)
+    internal static async Task<bool> PasteAsync(Window owner, Target destination, Func<bool>? isCurrent = null,
+        Func<bool>? isClipboardCurrent = null, Func<Task<bool>>? sendPaste = null)
     {
         // 每次打开浮窗固定目标，异步复制期间的前台变化不能把内容发给另一个应用。
         var target = destination.Window; var process = destination.Process;
-        if (target == IntPtr.Zero || !IsWindow(target)) return false;
+        bool IsCurrent() => isCurrent?.Invoke() ?? true;
+        bool CanPaste() => IsCurrent() && (isClipboardCurrent?.Invoke() ?? true);
+        if (!CanPaste() || target == IntPtr.Zero || !IsWindow(target)) return false;
         GetWindowThreadProcessId(target, out var currentProcess);
         if (process != currentProcess) return false;
         owner.Hide();
-        if (IsIconic(target)) ShowWindow(target, 9);
+        if (IsIconic(target)) ShowWindowAsync(target, 9);
         SetForegroundWindow(target);
-        await WaitForTargetAsync(() => IsForegroundTarget(destination)
-            && (destination.Focus == IntPtr.Zero || HasFocus(GetFocusThread(destination), destination.Focus)));
-        if (IsForegroundTarget(destination) && RestoreFocus(destination)
-            && GetForegroundWindow() == target && await KeyboardInput.SendPasteCheckedAsync()) return true;
-        owner.Show(); owner.Activate();
+        await WaitForTargetAsync(() => !CanPaste() || (IsForegroundTarget(destination)
+            && (destination.Focus == IntPtr.Zero || HasFocus(GetFocusThread(destination), destination.Focus))));
+        if (CanPaste() && IsForegroundTarget(destination) && RestoreFocus(destination)
+            && IsForegroundTarget(destination) && CanPaste() && await (sendPaste ?? KeyboardInput.SendPasteCheckedAsync)()) return true;
+        if (IsCurrent()) { owner.Show(); owner.Activate(); }
         return false;
     }
 
@@ -81,7 +84,7 @@ internal static class OriginalApplicationPaste
             await Task.Delay(15);
     }
 
-    private static bool IsForegroundTarget(Target target) => GetForegroundWindow() == target.Window
+    private static bool IsForegroundTarget(Target target) => GetForegroundWindow() == target.Window && !IsIconic(target.Window)
         && GetWindowThreadProcessId(target.Window, out var process) != 0 && process == target.Process;
 
     private static uint GetFocusThread(Target target)
@@ -104,13 +107,14 @@ internal static class OriginalApplicationPaste
         if (thread == 0) return false;
         if (HasFocus(thread, target.Focus)) return true;
         var current = GetCurrentThreadId();
-        var attached = thread != current && AttachThreadInput(current, thread, true);
+        var needsAttach = thread != current;
+        if (needsAttach && !AttachThreadInput(current, thread, true)) return false;
         try
         {
             SetFocus(target.Focus);
             return HasFocus(thread, target.Focus);
         }
-        finally { if (attached) AttachThreadInput(current, thread, false); }
+        finally { if (needsAttach) AttachThreadInput(current, thread, false); }
     }
 
     public static void Stop()
@@ -138,7 +142,7 @@ internal static class OriginalApplicationPaste
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint first, uint second, bool attach);

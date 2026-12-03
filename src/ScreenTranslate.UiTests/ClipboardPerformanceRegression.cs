@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using OverTranslate.Services.ClipboardHistory;
 using OverTranslate.Views.ClipboardHistory;
 using Xunit;
@@ -87,6 +90,8 @@ public sealed partial class ScreenTranslateShellTests
     private static void VerifyClipboardPerformance()
     {
         VerifyClipboardRapidToggle();
+        VerifyClipboardClickDoesNotWaitForUnchangedPlacement();
+        VerifyDismissedClipboardCopyDoesNotPasteAfterReopen();
         VerifyClipboardStoreOpenRecovery();
         VerifyBackgroundClipboardImageCapture();
         VerifySlowCaptureCoalescesAndDrainsLatest();
@@ -140,6 +145,111 @@ public sealed partial class ScreenTranslateShellTests
             Assert.Equal("9876", Assert.IsType<ClipboardRecordView>(Assert.Single(list.Items.Cast<object>())).Record.Id);
         }
         finally { window.Close(); }
+    }
+
+    private static void VerifyClipboardClickDoesNotWaitForUnchangedPlacement()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipboard-placement-click-" + Guid.NewGuid().ToString("N"));
+        var store = new ClipboardHistoryStore(folder);
+        var record = store.Add(new() { Text = "clipboard placement fixture" });
+        var writes = 0;
+        var savedCopies = 0;
+        store.Changed += (_, _) => Interlocked.Increment(ref savedCopies);
+        var window = new ClipboardHistoryWindow(store, _ => { writes++; return Task.CompletedTask; },
+            managePosition: true, settings: new() { ClipboardAutoPaste = false }, saveSettings: () => true,
+            syncActivities: new OverTranslate.Services.Lan.SyncActivityStore(Path.Combine(folder, "activity.json")))
+        { ShowActivated = false };
+        window.SetWindowPinned(true);
+        InputMethod.SetIsInputMethodEnabled((TextBox)window.FindName("SearchBox"), false);
+        try
+        {
+            window.ShowPanel();
+            var list = (ListBox)window.FindName("HistoryList");
+            PumpUntil(() =>
+            {
+                window.UpdateLayout();
+                return !window.IsRefreshing && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem;
+            });
+            var handle = new WindowInteropHelper(window).Handle;
+            SendMessage(handle, 0x0232, IntPtr.Zero, IntPtr.Zero); // WM_EXITSIZEMOVE
+            var placementPath = Path.Combine(folder, "window.json");
+            PumpUntil(() => File.Exists(placementPath));
+
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var body = Visuals<TextBlock>(row).First(block => block.Text == record.Text);
+            var gate = typeof(ClipboardHistoryStore).GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(store)!;
+            using var locked = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var forcedRelease = 0;
+            var writer = Task.Run(() =>
+            {
+                lock (gate)
+                {
+                    locked.Set();
+                    if (!release.Wait(TimeSpan.FromSeconds(3))) Interlocked.Exchange(ref forcedRelease, 1);
+                }
+            });
+            try
+            {
+                Assert.True(locked.Wait(TimeSpan.FromSeconds(5)));
+                body.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                    { RoutedEvent = Mouse.PreviewMouseUpEvent });
+                Assert.Equal(1, writes);
+                Assert.False(window.IsVisible);
+                Assert.False(window.IsBusy);
+                Assert.Equal(0, Volatile.Read(ref forcedRelease));
+                Assert.Equal(0, Volatile.Read(ref savedCopies));
+            }
+            finally
+            {
+                release.Set();
+                writer.GetAwaiter().GetResult();
+                if (writes == 1) PumpUntil(() => Volatile.Read(ref savedCopies) == 1);
+            }
+        }
+        finally
+        {
+            typeof(ClipboardHistoryWindow).GetField("_shutdown", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(window, true);
+            window.Close();
+            Directory.Delete(folder, true);
+        }
+    }
+
+    private static void VerifyDismissedClipboardCopyDoesNotPasteAfterReopen()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipboard-stale-paste-" + Guid.NewGuid().ToString("N"));
+        var store = new ClipboardHistoryStore(folder);
+        store.Add(new() { Text = "clipboard already dismissed fixture" });
+        var pendingWrite = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pasteAttempts = 0;
+        var window = new ClipboardHistoryWindow(store, _ => pendingWrite.Task,
+            () => { pasteAttempts++; return Task.FromResult(true); }, settings: new(), saveSettings: () => true,
+            syncActivities: new OverTranslate.Services.Lan.SyncActivityStore(Path.Combine(folder, "activity.json")))
+        { Left = -10000, Top = -10000, ShowActivated = false };
+        window.SetWindowPinned(true);
+        InputMethod.SetIsInputMethodEnabled((TextBox)window.FindName("SearchBox"), false);
+        Task? copy = null;
+        try
+        {
+            window.ShowPanel();
+            PumpUntil(() => !window.IsRefreshing);
+            copy = window.ActivateSelectedAsync();
+            Assert.True(window.IsBusy);
+            window.Dismiss();
+            window.ShowPanel();
+            pendingWrite.SetResult();
+            PumpUntil(() => copy.IsCompleted);
+            copy.GetAwaiter().GetResult();
+            Assert.Equal(0, pasteAttempts);
+            Assert.True(window.IsVisible);
+        }
+        finally
+        {
+            pendingWrite.TrySetResult();
+            if (copy is not null) PumpUntil(() => copy.IsCompleted);
+            window.Close();
+            Directory.Delete(folder, true);
+        }
     }
 
     private static void VerifyClipboardStoreOpenRecovery()

@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OverTranslate.Services;
 using OverTranslate.Services.ClipboardHistory;
+using OverTranslate.Services.Library;
 using OverTranslate.Views.Shell;
 using Windows.ApplicationModel.DataTransfer;
 using Button = System.Windows.Controls.Button;
@@ -152,8 +153,8 @@ public partial class ClipboardHistoryWindow : Window
     private static bool _opening;
     private static int _openVersion;
     private readonly ClipboardHistoryStore _store;
-    private readonly Func<ClipboardRecord, Task> _copy;
-    private readonly Func<OriginalApplicationPaste.Target, Task<bool>> _paste;
+    private readonly Func<ClipboardRecord, bool, Task<uint?>> _copy;
+    private readonly Func<OriginalApplicationPaste.Target, Func<bool>, Func<bool>, Task<bool>> _paste;
     private readonly Func<System.Windows.IDataObject, System.Windows.DragDropEffects, System.Windows.DragDropEffects> _drag;
     private readonly string _dragFolder = Path.Combine(Path.GetTempPath(), "ScreenTranslate-drag-" + Guid.NewGuid().ToString("N"));
     private System.Windows.Point _historyDragStart;
@@ -185,8 +186,10 @@ public partial class ClipboardHistoryWindow : Window
     private bool _shutdown;
     private bool _busy;
     private int _copyVersion;
+    private int _panelVersion;
     private bool _importing;
     private bool _rememberPlacement;
+    private ClipboardWindowPlacement? _savedPlacement;
     private readonly bool _managePosition;
     private System.Windows.Interop.HwndSource? _windowSource;
     internal bool WindowPinned { get; private set; }
@@ -203,8 +206,17 @@ public partial class ClipboardHistoryWindow : Window
         Func<System.Windows.IDataObject, System.Windows.DragDropEffects, System.Windows.DragDropEffects>? drag = null)
     {
         _store = store;
-        _copy = copy ?? (record => ClipboardContent.CopyAsync(record, store, _windowSource?.Handle ?? IntPtr.Zero, _lifetime.Token));
-        _paste = paste is null ? target => OriginalApplicationPaste.PasteAsync(this, target) : _ => paste();
+        _copy = async (record, verifyPublication) =>
+        {
+            if (copy is null)
+                return await ClipboardContent.CopyAsync(record, store, _windowSource?.Handle ?? IntPtr.Zero, _lifetime.Token,
+                    verifyPublication: verifyPublication);
+            await copy(record);
+            return null;
+        };
+        _paste = paste is null
+            ? (target, isCurrent, isClipboardCurrent) => OriginalApplicationPaste.PasteAsync(this, target, isCurrent, isClipboardCurrent)
+            : (_, _, _) => paste();
         _drag = drag ?? ((data, effects) => System.Windows.DragDrop.DoDragDrop(HistoryList, data, effects));
         _settings = settings ?? SettingsService.Instance.Current;
         _saveSettings = saveSettings ?? SettingsService.Instance.TrySave;
@@ -231,7 +243,6 @@ public partial class ClipboardHistoryWindow : Window
         });
         IsVisibleChanged += (_, _) =>
         {
-            UpdateWheelHook();
             if (IsVisible) { _timeTimer.Start(); RefreshVisibleTimes(HistoryList); RefreshViews(); }
             else { CloseHoverPreview(); ++_previewVersion; ++_historyDragVersion; _historyDragCandidate = null; _timeTimer.Stop(); PreviewPanel.Visibility = Visibility.Collapsed; PreviewImage.Source = null; PreviewText.Clear(); }
         };
@@ -243,7 +254,6 @@ public partial class ClipboardHistoryWindow : Window
         Closed += (_, _) =>
         {
             _closed = true; CloseHoverPreview(); _lifetime.Cancel(); _timeTimer.Stop(); _store.Changed -= Store_Changed;
-            UpdateWheelHook();
             ClipboardHistoryRuntime.StatusChanged -= Store_Changed;
             foreach (var card in IncomingRequestsPanel.Children.OfType<FileReceiveCard>()) card.Reject();
             _windowSource?.RemoveHook(WindowMessage); _windowSource = null;
@@ -290,6 +300,7 @@ public partial class ClipboardHistoryWindow : Window
 
     internal void ShowPanel()
     {
+        ++_panelVersion;
         _pasteTarget = OriginalApplicationPaste.CaptureTarget();
         RefreshBehaviorSettings();
         if (HasIncomingFiles) ShowReceivePage();
@@ -314,6 +325,7 @@ public partial class ClipboardHistoryWindow : Window
     internal void Dismiss()
     {
         if (_closed) return;
+        ++_panelVersion;
         if (_managePosition) SavePlacement();
         Hide();
     }
@@ -491,27 +503,46 @@ public partial class ClipboardHistoryWindow : Window
     private void ClearSearch_Click(object sender, RoutedEventArgs e) { SearchBox.Clear(); FocusSearch(); }
     private void Hide_Click(object sender, RoutedEventArgs e) => Dismiss();
 
-    internal async Task CopySelectedAsync(bool paste = false)
+    internal Task CopySelectedAsync() => CopySelectedAsync(paste: false);
+
+    private async Task CopySelectedAsync(bool paste, bool automatic = false)
     {
         if (_busy || _filterPending || SelectedRecord is not { } record) return;
         var pasteTarget = _pasteTarget;
         var version = ++_copyVersion;
+        var panelVersion = _panelVersion;
+        bool IsCurrentPanel() => !_closed && panelVersion == _panelVersion;
         DateTimeOffset copiedAt;
         _busy = true;
         try
         {
-            await _copy(record);
+            var publication = await _copy(record, paste);
             if (_closed) return;
             copiedAt = DateTimeOffset.UtcNow;
-            if (paste)
+            if (IsCurrentPanel())
             {
-                if (await _paste(pasteTarget)) { StatusText.Text = "已向原应用发送粘贴快捷键。"; Dismiss(); }
-                else { Show(); Activate(); StatusText.Text = "内容已复制，但无法自动粘贴。请切换到原应用按 Ctrl + V。"; }
+                if (paste && (!automatic || _settings.ClipboardAutoPaste))
+                {
+                    bool IsClipboardCurrent() => publication is null
+                        || (publication != 0 && publication == LibraryClipboard.GetClipboardSequenceNumber());
+                    var sent = await _paste(pasteTarget, IsCurrentPanel, IsClipboardCurrent);
+                    if (IsCurrentPanel())
+                    {
+                        if (sent) { StatusText.Text = "已向原应用发送粘贴快捷键。"; Dismiss(); }
+                        else
+                        {
+                            Show(); Activate();
+                            StatusText.Text = IsClipboardCurrent()
+                                ? "内容已复制，但无法自动粘贴。请切换到原应用按 Ctrl + V。"
+                                : "剪贴板内容已变化或无法确认，已取消自动粘贴。请重新选择条目。";
+                        }
+                    }
+                }
+                else { StatusText.Text = "已复制。"; Dismiss(); }
             }
-            else { StatusText.Text = "已复制。"; Dismiss(); }
         }
-        catch (IOException) { if (!_closed) StatusText.Text = record.Files.Length > 0 ? "原文件已移动、删除或无法访问，未完成复制。" : "图片附件无法读取，未完成复制。"; return; }
-        catch (Exception) { if (!_closed) StatusText.Text = "复制失败，请稍后重试；窗口已保留。"; return; }
+        catch (IOException) { if (IsCurrentPanel()) StatusText.Text = record.Files.Length > 0 ? "原文件已移动、删除或无法访问，未完成复制。" : "图片附件无法读取，未完成复制。"; return; }
+        catch (Exception) { if (IsCurrentPanel()) StatusText.Text = "复制失败，请稍后重试；窗口已保留。"; return; }
         finally { _busy = false; }
         // 剪贴板操作已结束；历史写盘不应阻止用户再次唤起并复制。
         try
@@ -523,7 +554,7 @@ public partial class ClipboardHistoryWindow : Window
     }
 
     internal Task PasteSelectedAsync() => CopySelectedAsync(true);
-    internal Task ActivateSelectedAsync() => CopySelectedAsync(_settings.ClipboardAutoPaste);
+    internal Task ActivateSelectedAsync() => CopySelectedAsync(_settings.ClipboardAutoPaste, automatic: true);
     private async void CopyMenu_Click(object sender, RoutedEventArgs e) => await CopySelectedAsync();
     private async void Paste_Click(object sender, RoutedEventArgs e) => await PasteSelectedAsync();
 
@@ -841,7 +872,6 @@ public partial class ClipboardHistoryWindow : Window
 
     private void RefreshBehaviorSettings()
     {
-        AutoPasteMenuItem.IsChecked = _settings.ClipboardAutoPaste;
         RecordHistoryMenuItem.IsChecked = _settings.ClipboardHistoryEnabled;
         ActionHint.Text = _settings.ClipboardAutoPaste ? "点击 / Enter 粘贴 · 拖动导出 · Esc 收起" : "点击 / Enter 复制 · 拖动导出 · Esc 收起";
         RecordingHint.Text = _settings.ClipboardHistoryEnabled ? "剪贴板历史" : "历史记录已暂停";
@@ -849,23 +879,19 @@ public partial class ClipboardHistoryWindow : Window
         ChangeFolderMenuItem.ToolTip = $"当前目录：{_store.Folder}\n更改时复制已有历史，原目录保留。";
     }
 
-    private void BehaviorSetting_Click(object sender, RoutedEventArgs e)
+    private void RecordHistory_Click(object sender, RoutedEventArgs e)
     {
-        var previousPaste = _settings.ClipboardAutoPaste;
         var previousHistory = _settings.ClipboardHistoryEnabled;
-        _settings.ClipboardAutoPaste = AutoPasteMenuItem.IsChecked;
         _settings.ClipboardHistoryEnabled = RecordHistoryMenuItem.IsChecked;
         if (!_saveSettings())
         {
-            _settings.ClipboardAutoPaste = previousPaste;
             _settings.ClipboardHistoryEnabled = previousHistory;
             StatusText.Text = "设置保存失败，请检查目录权限或磁盘空间后重试。";
         }
-        else StatusText.Text = ReferenceEquals(sender, AutoPasteMenuItem)
-            ? (_settings.ClipboardAutoPaste ? "自动粘贴已开启：点击条目后回到原输入框。" : "自动粘贴已关闭：点击条目只复制内容。")
-            : (_settings.ClipboardHistoryEnabled ? "历史记录已开启，仅记录此后复制的内容。" : "历史记录已暂停，已有内容仍可使用。" );
+        else StatusText.Text = _settings.ClipboardHistoryEnabled ? "历史记录已开启，仅记录此后复制的内容。" : "历史记录已暂停，已有内容仍可使用。";
         RefreshBehaviorSettings();
     }
+    private void ClipboardSettings_Click(object sender, RoutedEventArgs e) { Dismiss(); ShellWindow.ShowOrActivate(ShellPage.Settings).ShowClipboardSettings(); }
     private void ShortcutSettings_Click(object sender, RoutedEventArgs e) { Dismiss(); ShellWindow.ShowOrActivate(ShellPage.Settings).ShowQuickToolSettings(); }
     private async void ChangeFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -943,13 +969,6 @@ public partial class ClipboardHistoryWindow : Window
             _rememberPlacement = true;
             Dispatcher.BeginInvoke(() => { if (!_closed) SavePlacement(); });
         }
-        else if (message == WheelMessage && !HistoryList.IsMouseOver)
-        {
-            // 窗口出现在静止的鼠标下时，首条滚轮可能先于 WPF 的鼠标位置更新。
-            var coordinates = lparam.ToInt64();
-            if (ScrollUnderPointer(unchecked((short)coordinates), unchecked((short)(coordinates >> 16))) is { } scroll)
-                handled = ScrollWithWheel(scroll, unchecked((short)(wparam.ToInt64() >> 16)));
-        }
         return IntPtr.Zero;
     }
 
@@ -973,13 +992,16 @@ public partial class ClipboardHistoryWindow : Window
         Width = bounds.Width / scale; Height = bounds.Height / scale;
         ScreenGeometry.MoveToPhysical(this, bounds.Left, bounds.Top);
         _rememberPlacement = saved is not null;
+        _savedPlacement = saved;
     }
     private void SavePlacement()
     {
         if (!_rememberPlacement || _closed || _relocating || WindowState != WindowState.Normal) return;
         var bounds = ScreenGeometry.PhysicalBounds(this); if (bounds.IsEmpty) return;
         var screen = System.Windows.Forms.Screen.FromRectangle(bounds);
-        try { _store.SavePlacement(new(bounds.Left, bounds.Top, Width, Height, screen.DeviceName)); }
+        var placement = new ClipboardWindowPlacement(bounds.Left, bounds.Top, Width, Height, screen.DeviceName);
+        if (placement == _savedPlacement) return;
+        try { _store.SavePlacement(placement); _savedPlacement = placement; }
         catch (Exception) { StatusText.Text = "窗口位置保存失败，下次将使用已有位置或默认位置。"; }
     }
 

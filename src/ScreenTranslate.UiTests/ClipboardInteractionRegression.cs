@@ -2,16 +2,78 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using OverTranslate.Services.ClipboardHistory;
 using OverTranslate.Services;
 using OverTranslate.Models;
 using OverTranslate.Views.ClipboardHistory;
+using OverTranslate.Views.Settings;
 using Xunit;
 
 namespace OverTranslate.Tests;
 
 public sealed partial class ScreenTranslateShellTests
 {
+    private static void VerifyClipboardRichClickResponsiveness()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "clipboard-rich-click-" + Guid.NewGuid().ToString("N"));
+        var store = new ClipboardHistoryStore(folder);
+        var record = store.Add(new() { Text = "富文本点击回归", Html = "<b>富文本点击回归</b>", Rtf = @"{\rtf1\b clipboard}" });
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var inputProcessed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writeCompleted = false;
+        var responsiveDuringWrite = false;
+        var apartment = ApartmentState.Unknown;
+        object? text = null, html = null, rtf = null, historyOrigin = null;
+        byte[]? publication = null;
+        var pasteAfterWrite = false;
+        var savedCopies = 0;
+        store.Changed += (_, _) => Interlocked.Increment(ref savedCopies);
+        var window = new ClipboardHistoryWindow(store,
+            item => ClipboardContent.CopyAsync(item, store, IntPtr.Zero, CancellationToken.None, data =>
+            {
+                apartment = Thread.CurrentThread.GetApartmentState();
+                text = data.GetData(DataFormats.UnicodeText);
+                html = data.GetData(DataFormats.Html);
+                rtf = data.GetData(DataFormats.Rtf);
+                historyOrigin = data.GetData(ClipboardContent.HistoryOrigin);
+                publication = (data.GetData(ClipboardContent.HistoryPublication) as MemoryStream)?.ToArray();
+                _ = dispatcher.InvokeAsync(inputProcessed.SetResult, DispatcherPriority.Input);
+                responsiveDuringWrite = inputProcessed.Task.Wait(TimeSpan.FromSeconds(1));
+                writeCompleted = true;
+            }),
+            () => Task.FromResult(pasteAfterWrite = writeCompleted), settings: new AppSettings(), saveSettings: () => true,
+            syncActivities: new OverTranslate.Services.Lan.SyncActivityStore(Path.Combine(folder, "activity.json")))
+        { Left = -10000, Top = -10000, ShowActivated = false };
+        window.SetWindowPinned(true);
+        try
+        {
+            window.ShowPanel();
+            var list = (ListBox)window.FindName("HistoryList");
+            PumpUntil(() =>
+            {
+                window.UpdateLayout();
+                return !window.IsRefreshing && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem;
+            });
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var body = Visuals<TextBlock>(row).First(block => block.Text == record.Text);
+            body.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                { RoutedEvent = Mouse.PreviewMouseUpEvent });
+            PumpUntil(() => !window.IsBusy && Volatile.Read(ref savedCopies) == 1);
+
+            Assert.True(responsiveDuringWrite, "The UI dispatcher must process input before a slow rich clipboard write completes.");
+            Assert.Equal(ApartmentState.STA, apartment);
+            Assert.Equal(record.Text, text);
+            Assert.Equal(record.Html, html);
+            Assert.Equal(record.Rtf, rtf);
+            Assert.Equal(record.Id, historyOrigin);
+            Assert.Equal(16, Assert.IsType<byte[]>(publication).Length);
+            Assert.True(pasteAfterWrite);
+            Assert.False(window.IsVisible);
+        }
+        finally { window.Close(); Directory.Delete(folder, true); }
+    }
+
     private static void VerifyClipboardClickPaste()
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipboard-interaction-" + Guid.NewGuid().ToString("N"));
@@ -23,15 +85,27 @@ public sealed partial class ScreenTranslateShellTests
         var pastes = 0;
         var pasteResult = true;
         var saveResult = true;
-        var settings = new AppSettings();
+        TaskCompletionSource? pendingCopy = null;
+        var settings = SettingsService.Instance.Current;
+        var previousAutoPaste = settings.ClipboardAutoPaste;
+        var previousRecording = settings.ClipboardHistoryEnabled;
         var settingsPath = Path.Combine(folder, "fixture-settings.json");
-        var window = new ClipboardHistoryWindow(store, _ => { copies++; return Task.CompletedTask; },
+        var window = new ClipboardHistoryWindow(store, _ => { copies++; return pendingCopy?.Task ?? Task.CompletedTask; },
             () => { pastes++; return Task.FromResult(pasteResult); }, settings: settings,
-            saveSettings: () => saveResult && SettingsService.TrySave(settingsPath, settings))
+            saveSettings: SaveFixtureSettings)
         { Left = -10000, Top = -10000, ShowActivated = false };
         window.SetWindowPinned(true);
         try
         {
+            settings.ClipboardAutoPaste = true;
+            settings.ClipboardHistoryEnabled = true;
+            var settingsPage = new SettingsPage(_ => { }, SaveFixtureSettings);
+            settingsPage.ShowQuickTools(false);
+            var autoPaste = Assert.IsType<CheckBox>(settingsPage.FindName("AutoPasteCheckBox"));
+            var settingsStatus = Assert.IsType<TextBlock>(settingsPage.FindName("ClipboardSettingsStatus"));
+            Assert.True(autoPaste.IsChecked);
+            Assert.Null(window.FindName("AutoPasteSwitch"));
+
             window.ShowPanel(); PumpUntil(() => !window.IsRefreshing); window.UpdateLayout();
             var query = (System.Windows.Controls.TextBox)window.FindName("SearchBox");
             Assert.True(InputMethod.GetIsInputMethodEnabled(query));
@@ -50,33 +124,62 @@ public sealed partial class ScreenTranslateShellTests
             // 鼠标点击正文与 Enter 使用同一动作，不需要先右键选择“粘贴”。
             window.ShowPanel();
             var list = (ListBox)window.FindName("HistoryList");
-            PumpUntil(() =>
-            {
-                window.UpdateLayout();
-                return !window.IsRefreshing && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem;
-            });
-            var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
-            var body = Visuals<TextBlock>(item).First(t => t.Text == "自动回填回归测试");
-            body.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-                { RoutedEvent = Mouse.PreviewMouseUpEvent });
+            ClickRecord();
             PumpUntil(() => !window.IsBusy);
             Assert.Equal(2, pastes); Assert.False(window.IsVisible);
             PumpUntil(() => Volatile.Read(ref savedCopies) == 2);
 
-            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
-            var autoPaste = (MenuItem)window.FindName("AutoPasteMenuItem");
-            autoPaste.IsChecked = false; autoPaste.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            autoPaste.IsChecked = false;
             Assert.False(SettingsService.Parse(File.ReadAllText(settingsPath)).ClipboardAutoPaste);
-            var action = window.ActivateSelectedAsync(); PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
+            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
+            ClickRecord();
+            PumpUntil(() => !window.IsBusy && Volatile.Read(ref savedCopies) == 3);
             Assert.Equal(3, copies); Assert.Equal(2, pastes); Assert.False(window.IsVisible);
 
             window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
+            Keyboard.Focus(query);
+            Assert.True(query.IsKeyboardFocusWithin);
+            query.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Enter)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            PumpUntil(() => !window.IsBusy && Volatile.Read(ref savedCopies) == 4);
+            Assert.Equal(4, copies); Assert.Equal(2, pastes); Assert.False(window.IsVisible);
+
+            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
             saveResult = false;
-            autoPaste.IsChecked = true; autoPaste.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Assert.False(settings.ClipboardAutoPaste); Assert.False(autoPaste.IsChecked);
-            Assert.Contains("保存失败", ((TextBlock)window.FindName("StatusText")).Text);
+            autoPaste.IsChecked = true;
+            Assert.False(settings.ClipboardAutoPaste);
+            Assert.False(autoPaste.IsChecked);
+            Assert.Equal(Visibility.Visible, settingsStatus.Visibility);
+            Assert.Contains("保存失败", settingsStatus.Text);
+            Assert.False(SettingsService.Parse(File.ReadAllText(settingsPath)).ClipboardAutoPaste);
             saveResult = true;
-            autoPaste.IsChecked = true; autoPaste.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            autoPaste.IsChecked = true;
+            Assert.True(autoPaste.IsChecked);
+            Assert.Equal(Visibility.Collapsed, settingsStatus.Visibility);
+            Assert.True(SettingsService.Parse(File.ReadAllText(settingsPath)).ClipboardAutoPaste);
+
+            var slowCopy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            pendingCopy = slowCopy;
+            ClickRecord();
+            Assert.True(window.IsBusy);
+            Assert.Equal(5, copies);
+            autoPaste.IsChecked = false;
+            pendingCopy = null;
+            slowCopy.SetResult();
+            PumpUntil(() => !window.IsBusy && Volatile.Read(ref savedCopies) == 5);
+            Assert.Equal(2, pastes);
+            Assert.False(window.IsVisible);
+
+            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
+            var pasteMenu = list.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "粘贴到原应用"));
+            pasteMenu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            PumpUntil(() => !window.IsBusy && Volatile.Read(ref savedCopies) == 6);
+            Assert.Equal(6, copies);
+            Assert.Equal(3, pastes);
+            Assert.False(window.IsVisible);
+
+            autoPaste.IsChecked = true;
+            window.ShowPanel(); PumpUntil(() => !window.IsRefreshing);
             var recording = (MenuItem)window.FindName("RecordHistoryMenuItem");
             recording.IsChecked = false; recording.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert.False(SettingsService.Parse(File.ReadAllText(settingsPath)).ClipboardHistoryEnabled);
@@ -85,8 +188,8 @@ public sealed partial class ScreenTranslateShellTests
             PumpUntil(() => !window.IsRefreshing && list.Items.Count == 2);
 
             pasteResult = false;
-            action = window.ActivateSelectedAsync(); PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
-            Assert.True(window.IsVisible); Assert.Equal(3, pastes);
+            var action = window.ActivateSelectedAsync(); PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
+            Assert.True(window.IsVisible); Assert.Equal(4, pastes);
             Assert.Contains("无法自动粘贴", ((TextBlock)window.FindName("StatusText")).Text);
             window.Width = 560; window.Height = 700; window.UpdateLayout();
             Render(window, "clipboard-interaction-light", 560, 700);
@@ -97,8 +200,34 @@ public sealed partial class ScreenTranslateShellTests
             Render(window, "clipboard-interaction-dark", 460, 400);
             VerifyClipboardMenus(window, "dark");
             ApplyTheme(System.Windows.Application.Current, "Light");
+
+            void ClickRecord()
+            {
+                PumpUntil(() =>
+                {
+                    window.UpdateLayout();
+                    return !window.IsRefreshing && list.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem;
+                });
+                var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+                var body = Visuals<TextBlock>(item).First(t => t.Text == "自动回填回归测试");
+                body.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                    { RoutedEvent = Mouse.PreviewMouseUpEvent });
+            }
         }
-        finally { window.Close(); Directory.Delete(folder, true); }
+        finally
+        {
+            settings.ClipboardAutoPaste = previousAutoPaste;
+            settings.ClipboardHistoryEnabled = previousRecording;
+            window.Close();
+            Directory.Delete(folder, true);
+        }
+
+        bool SaveFixtureSettings() => saveResult && SettingsService.TrySave(settingsPath, new AppSettings
+        {
+            ClipboardAutoPaste = settings.ClipboardAutoPaste,
+            ClipboardHistoryEnabled = settings.ClipboardHistoryEnabled
+        });
+
         VerifyClipboardFirstWake(click: false);
         VerifyClipboardFirstWake(click: true);
         VerifyClipboardFirstWake(click: false, slow: true);
@@ -217,8 +346,11 @@ public sealed partial class ScreenTranslateShellTests
     private static void VerifyClipboardMenus(ClipboardHistoryWindow window, string theme)
     {
         var button = (Button)window.FindName("MenuButton");
+        var settingsItem = Assert.Single(button.ContextMenu.Items.OfType<MenuItem>().Where(item => Equals(item.Header, "剪贴板设置")));
+        Assert.False(settingsItem.IsCheckable);
+        Assert.DoesNotContain(button.ContextMenu.Items.OfType<MenuItem>(), item => Equals(item.Header, "自动填入原输入框"));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        VerifyClipboardMenuVisual(window, button.ContextMenu, $"clipboard-settings-{theme}", expectedRows: 9, expectedSwitches: 2);
+        VerifyClipboardMenuVisual(window, button.ContextMenu, $"clipboard-settings-{theme}", expectedRows: 9, expectedSwitches: 1);
 
         var history = (ListBox)window.FindName("HistoryList");
         var recordMenu = history.ContextMenu;

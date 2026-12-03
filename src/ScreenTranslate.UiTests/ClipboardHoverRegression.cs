@@ -10,7 +10,10 @@ using System.Windows.Threading;
 using OverTranslate.Models;
 using OverTranslate.Services;
 using OverTranslate.Services.ClipboardHistory;
+using OverTranslate.Services.Library;
 using OverTranslate.Views.ClipboardHistory;
+using OverTranslate.Views.Library;
+using OverTranslate.Views.Realtime;
 using Xunit;
 
 namespace OverTranslate.Tests;
@@ -82,6 +85,105 @@ public sealed partial class ScreenTranslateShellTests
             window.Close();
             HoverSetCursorPos(cursor.X, cursor.Y);
             Directory.Delete(folder, true);
+        }
+    }
+
+    private static void VerifyLibraryWheelWithoutClick()
+    {
+        var state = new LibraryState
+        {
+            Prompts = Enumerable.Range(1, 45).Select(i => new LibraryPrompt
+                { Title = $"滚轮测试 {i:00}", Content = "测试正文" }).ToList()
+        };
+        var store = new LibraryStore(Path.Combine(Path.GetTempPath(), $"library-wheel-{Guid.NewGuid():N}", "library.json"));
+        var window = new LibraryWindow(store, initialState: state)
+        {
+            ShowActivated = false, Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = 180, Top = 40
+        };
+        var other = new Window { Width = 160, Height = 80, Left = 10, Top = 10, ShowInTaskbar = false };
+        Assert.True(HoverGetCursorPos(out var cursor));
+        try
+        {
+            window.Show();
+            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            NativePasteShowWindow(handle, 4); // SW_SHOWNOACTIVATE
+            other.Show();
+            var otherHandle = new System.Windows.Interop.WindowInteropHelper(other).Handle;
+            NativePasteShowWindow(otherHandle, 5);
+            KeyboardForeground.Activate(other);
+            PumpUntil(() => other.IsActive && !window.IsActive);
+            window.UpdateLayout();
+            var list = (ListBox)window.FindName("PromptList");
+            var scroll = Visuals<ScrollViewer>(list).First();
+            Assert.True(scroll.ScrollableHeight > 0);
+            var selection = list.SelectedItem;
+            var inside = list.PointToScreen(new Point(list.ActualWidth / 2, 100));
+            var point = new System.Drawing.Point((int)inside.X, (int)inside.Y);
+
+            // 原生消息的屏幕坐标命中列表，即使 WPF 鼠标状态仍指向前台窗口。
+            var outside = other.PointToScreen(new Point(30, 30));
+            Assert.True(HoverSetCursorPos((int)outside.X, (int)outside.Y));
+            PumpUntil(() => !list.IsMouseOver);
+            Assert.Equal(handle, HoverWindowFromPoint(point));
+            var coordinates = (point.X & 0xffff) | ((point.Y & 0xffff) << 16);
+            SendMessage(handle, 0x020A, new IntPtr(-120 << 16), new IntPtr(coordinates));
+            PumpUntil(() => scroll.VerticalOffset > 0);
+            var oneNotch = scroll.VerticalOffset;
+            scroll.ScrollToTop();
+            PumpUntil(() => scroll.VerticalOffset == 0);
+
+            Assert.True(HoverSetCursorPos(point.X, point.Y));
+            Assert.Equal(handle, HoverWindowFromPoint(point));
+            Assert.Equal(1u, HoverSendInput(1, new HoverInput { Data = -120, Flags = 0x0800 }, Marshal.SizeOf<HoverInput>()));
+            PumpUntil(() => scroll.VerticalOffset > 0);
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            Assert.Equal(oneNotch, scroll.VerticalOffset);
+            Assert.Equal(otherHandle, NativePasteGetForeground());
+            Assert.Same(selection, list.SelectedItem);
+        }
+        finally
+        {
+            window.CloseForTests();
+            other.Close();
+            HoverSetCursorPos(cursor.X, cursor.Y);
+        }
+    }
+
+    private static void VerifyRealtimeLanguageWheelWithoutClick()
+    {
+        var other = new Window { Width = 160, Height = 80, Left = 10, Top = 10, ShowInTaskbar = false };
+        var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        var anchor = new System.Drawing.Rectangle(screen.Left + 260, screen.Top + 120, 100, 30);
+        var menu = new RealtimeLanguageMenu(RealtimeLanguageMenuKind.Target, "en", anchor, anchor, screen);
+        Assert.True(HoverGetCursorPos(out var cursor));
+        try
+        {
+            other.Show();
+            var foreground = new System.Windows.Interop.WindowInteropHelper(other).Handle;
+            NativePasteShowWindow(foreground, 5);
+            KeyboardForeground.Activate(other);
+            PumpUntil(() => other.IsActive);
+            menu.Show();
+            var handle = new System.Windows.Interop.WindowInteropHelper(menu).Handle;
+            NativePasteShowWindow(handle, 4);
+            var scroll = (ScrollViewer)menu.FindName("ItemsScroll");
+            PumpUntil(() => menu.Opacity == 1 && scroll.ScrollableHeight > 0);
+            var inside = scroll.PointToScreen(new Point(scroll.ActualWidth / 2, scroll.ActualHeight / 2));
+            var point = new System.Drawing.Point((int)inside.X, (int)inside.Y);
+            Assert.True(HoverSetCursorPos(point.X, point.Y));
+            Assert.Equal(handle, HoverWindowFromPoint(point));
+            var offset = scroll.VerticalOffset;
+            var delta = offset == 0 ? -120 : 120;
+            Assert.Equal(1u, HoverSendInput(1, new HoverInput { Data = delta, Flags = 0x0800 }, Marshal.SizeOf<HoverInput>()));
+            PumpUntil(() => scroll.VerticalOffset != offset);
+            Assert.Equal(foreground, NativePasteGetForeground());
+        }
+        finally
+        {
+            menu.Dismiss(giveBackForeground: false, "wheel test finished");
+            other.Close();
+            HoverSetCursorPos(cursor.X, cursor.Y);
         }
     }
 

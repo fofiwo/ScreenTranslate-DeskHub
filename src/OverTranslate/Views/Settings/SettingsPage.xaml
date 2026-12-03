@@ -3,7 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:ctl="clr-namespace:OverTranslate.Views.Settings" Foreground="{DynamicResource AppTextPrimary}" FontSize="13" FontWeight="Normal">
  <UserControl.Resources><Style TargetType="CheckBox" BasedOn="{StaticResource ModernCheckBox}"/></UserControl.Resources>
- <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+ <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <StackPanel Margin="0,24,12,24" MaxWidth="760" HorizontalAlignment="Stretch">
    <TextBlock x:Name="PageHeading" Text="快捷键" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,18"/>
    <StackPanel x:Name="HotkeySection">
@@ -36,6 +36,22 @@
    <TextBlock Text="默认关闭，只请求选定服务。开启后允许现有内置服务备用链；OpenAI 和 DeepL 不跨服务回退。截图和持续翻译会标明实际服务。" TextWrapping="Wrap" Style="{StaticResource ProductHint}" Margin="24,0,0,18"/>
    </StackPanel>
    <StackPanel x:Name="AdvancedOptions">
+   <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,0,0,14">
+    <StackPanel>
+     <TextBlock Text="剪贴板历史" Style="{StaticResource ProductSectionTitle}" Margin="0,0,0,12"/>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,14,0">
+       <TextBlock Text="自动填入原输入框" FontWeight="SemiBold"/>
+       <TextBlock Text="点击条目或按 Enter 时自动粘贴到原输入框。关闭后只复制到系统剪贴板。" Style="{StaticResource ProductHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      </StackPanel>
+      <CheckBox x:Name="AutoPasteCheckBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+       AutomationProperties.Name="自动填入原输入框" Checked="AutoPaste_Changed" Unchecked="AutoPaste_Changed"/>
+     </Grid>
+     <TextBlock x:Name="ClipboardSettingsStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
+      Foreground="{DynamicResource AppError}" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+   </Border>
    <ctl:NetworkProxyCard Margin="0,0,0,18"/>
    <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,0,0,14"><CheckBox x:Name="StartupCheckBox" Content="开机启动（可选，默认关闭）" Checked="Startup_Changed" Unchecked="Startup_Changed"/></Border>
    <Expander Style="{StaticResource ProductExpander}" Header="高级：手动诊断" Margin="0,0,0,18">

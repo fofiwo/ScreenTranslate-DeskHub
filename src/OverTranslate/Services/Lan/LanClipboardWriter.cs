@@ -71,17 +71,17 @@ internal static class LanClipboardWriter
                 }, () =>
                 {
                     CheckCurrent();
-                    var sequence = GetClipboardSequenceNumber();
+                    var sequence = LibraryClipboard.GetClipboardSequenceNumber();
                     if (!OpenClipboard(IntPtr.Zero)) throw new COMException("Clipboard busy", Busy);
                     try
                     {
-                        if (!Matches(markerFormat, origin) || !Matches(contentFormat, content)
-                            || copyEffect is not null && !Matches(copyEffectFormat, copyEffect))
+                        if (!LibraryClipboard.MatchesBytes(markerFormat, origin) || !LibraryClipboard.MatchesBytes(contentFormat, content)
+                            || copyEffect is not null && !LibraryClipboard.MatchesBytes(copyEffectFormat, copyEffect))
                             throw new COMException("剪贴板内容已被替换或无法读回。", Changed);
                     }
                     finally { CloseClipboard(); }
                     if (image is not null && !SnipClipboard.SameImage(image, ScreenshotClipboardImage.ReadImage())
-                        || sequence != GetClipboardSequenceNumber())
+                        || sequence != LibraryClipboard.GetClipboardSequenceNumber())
                         throw new COMException("剪贴板图片已被替换或无法读回。", Changed);
                 }, token);
             }).ConfigureAwait(false);
@@ -134,31 +134,13 @@ internal static class LanClipboardWriter
         finally { if (memory != IntPtr.Zero) GlobalFree(memory); }
     }
 
-    private static bool Matches(uint format, byte[] expected)
-    {
-        var memory = GetClipboardData(format);
-        if (memory == IntPtr.Zero || GlobalSize(memory) < (nuint)expected.Length) return false;
-        var pointer = GlobalLock(memory);
-        if (pointer == IntPtr.Zero) return false;
-        try
-        {
-            var actual = new byte[expected.Length];
-            Marshal.Copy(pointer, actual, 0, actual.Length);
-            return actual.AsSpan().SequenceEqual(expected);
-        }
-        finally { GlobalUnlock(memory); }
-    }
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint RegisterClipboardFormat(string name);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] private static extern bool CloseClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint format, IntPtr memory);
-    [DllImport("user32.dll")] private static extern IntPtr GetClipboardData(uint format);
-    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint flags, nuint bytes);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalLock(IntPtr memory);
     [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr memory);
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalFree(IntPtr memory);
-    [DllImport("kernel32.dll")] private static extern nuint GlobalSize(IntPtr memory);
 }

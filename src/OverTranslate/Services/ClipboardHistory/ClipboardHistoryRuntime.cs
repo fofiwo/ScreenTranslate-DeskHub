@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using System.Windows.Documents;
 using OverTranslate.Services.Lan;
 using OverTranslate.Services.Library;
+using OverTranslate.Views.Capture;
 using Clipboard = System.Windows.Clipboard;
 using DataFormats = System.Windows.DataFormats;
 using DataObject = System.Windows.DataObject;
@@ -21,6 +22,7 @@ internal sealed record CapturedClipboard(ClipboardRecord Record, byte[]? Png);
 internal static class ClipboardContent
 {
     internal const string HistoryOrigin = "ScreenTranslate.HistoryItem.v1";
+    internal const string HistoryPublication = "ScreenTranslate.HistoryPublication.v1";
     public static CapturedClipboard? Capture(IDataObject data, string source, DateTimeOffset? copiedAt = null)
     {
         var captured = CaptureCore(data, source, copiedAt, out var image);
@@ -158,27 +160,46 @@ internal static class ClipboardContent
         return data;
     }
 
-    public static async Task CopyAsync(ClipboardRecord record, ClipboardHistoryStore store, IntPtr owner, CancellationToken token)
+    public static async Task<uint> CopyAsync(ClipboardRecord record, ClipboardHistoryStore store, IntPtr owner,
+        CancellationToken token, Action<IDataObject>? richClipboardWriter = null, bool verifyPublication = true)
     {
+        var marker = verifyPublication ? Guid.NewGuid().ToByteArray() : null;
+        var markerFormat = marker is null ? 0 : (uint)DataFormats.GetDataFormat(HistoryPublication).Id;
         if (record.Text.Length > 0 && record.Html.Length == 0 && record.Rtf.Length == 0
             && record.Files.Length == 0 && !record.HasImage)
         {
-            await Task.Run(() => WritePlainTextAsync(record, owner, token), token);
-            return;
+            return await Task.Run(() => WritePlainTextAsync(record, owner, markerFormat, marker, token), token).ConfigureAwait(false);
         }
-        var data = await BuildDataAsync(record, store);
-        for (var attempt = 0; ; attempt++)
+        uint publication = 0;
+        // OLE 设置和刷新剪贴板会同步重试，留在 STA 工作线程上以免卡住面板。
+        await SnipClipboard.RunStaAsync(async () =>
         {
-            try { Clipboard.SetDataObject(data, true); return; }
-            catch (ExternalException) when (attempt < 5) { await Task.Delay(40 * (attempt + 1)); }
-        }
+            token.ThrowIfCancellationRequested();
+            var data = BuildData(record, store);
+            if (marker is not null) data.SetData(HistoryPublication, new MemoryStream(marker, writable: false));
+            for (var attempt = 0; ; attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (richClipboardWriter is null) Clipboard.SetDataObject(data, true);
+                    else richClipboardWriter(data);
+                    break;
+                }
+                catch (ExternalException) when (attempt < 5) { await Task.Delay(40 * (attempt + 1), token); }
+            }
+            if (marker is not null && richClipboardWriter is null)
+                publication = await VerifyPublishedSequenceAsync(() => LibraryClipboard.ReadPublicationSequence(markerFormat, marker), token);
+        }).ConfigureAwait(false);
+        return publication;
     }
 
-    private static async Task WritePlainTextAsync(ClipboardRecord record, IntPtr owner, CancellationToken token)
+    private static async Task<uint> WritePlainTextAsync(ClipboardRecord record, IntPtr owner,
+        uint markerFormat, byte[]? marker, CancellationToken token)
     {
         if (owner == IntPtr.Zero) throw new InvalidOperationException("剪贴板窗口已关闭。");
         var format = (uint)DataFormats.GetDataFormat(HistoryOrigin).Id;
-        var marker = System.Text.Encoding.UTF8.GetBytes(record.Id);
+        var origin = System.Text.Encoding.UTF8.GetBytes(record.Id);
         var started = Stopwatch.GetTimestamp();
         while (true)
         {
@@ -186,8 +207,12 @@ internal static class ClipboardContent
             try
             {
                 // 正文和防回录标记在同一次原生写入中发布，跳过 WPF 的 OLE 设置与刷新。
-                LibraryClipboard.SetText(record.Text, owner, () => LibraryClipboard.SetBytes(format, marker));
-                return;
+                LibraryClipboard.SetText(record.Text, owner, () =>
+                {
+                    LibraryClipboard.SetBytes(format, origin);
+                    if (marker is not null) LibraryClipboard.SetBytes(markerFormat, marker);
+                });
+                break;
             }
             catch (ExternalException ex) when (ex.ErrorCode == LibraryClipboard.ClipboardBusy
                 && Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(1250))
@@ -195,7 +220,25 @@ internal static class ClipboardContent
                 await Task.Delay(25, token).ConfigureAwait(false);
             }
         }
+        return marker is null ? 0 : await VerifyPublishedSequenceAsync(
+            () => LibraryClipboard.ReadPublicationSequence(markerFormat, marker), token).ConfigureAwait(false);
     }
+
+    // 读取被占用时仅重读本次标记，不能重写已被另一应用替换的剪贴板。
+    internal static async Task<uint> VerifyPublishedSequenceAsync(Func<uint> readSequence, CancellationToken token)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try { return readSequence(); }
+            catch (ExternalException ex) when (ex.ErrorCode == LibraryClipboard.ClipboardBusy)
+            {
+                if (attempt >= 2) return 0;
+                await Task.Delay(15, token).ConfigureAwait(false);
+            }
+        }
+    }
+
 }
 
 internal sealed class ClipboardHistoryRuntime : IDisposable
@@ -246,7 +289,7 @@ internal sealed class ClipboardHistoryRuntime : IDisposable
     {
         _capture = captureAsync ?? (capture is not null ? () => Task.FromResult(capture())
             : () => Clipboard.GetDataObject() is { } data ? ClipboardContent.CaptureAsync(data, ReadSource()) : Task.FromResult<CapturedClipboard?>(null));
-        _sequence = sequence ?? GetClipboardSequenceNumber;
+        _sequence = sequence ?? LibraryClipboard.GetClipboardSequenceNumber;
         _recordingEnabled = recordingEnabled ?? (() => true);
         _openStore = openStoreAsync ?? (() => ready);
         _writes = new(async captured =>
@@ -384,7 +427,6 @@ internal sealed class ClipboardHistoryRuntime : IDisposable
     }
     [DllImport("user32.dll", SetLastError = true)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
-    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 }

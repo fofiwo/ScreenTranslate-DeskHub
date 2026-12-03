@@ -36,6 +36,28 @@ internal static class LibraryClipboard
         throw new Win32Exception(error);
     }
 
+    internal static uint ReadPublicationSequence(uint format, byte[] expected)
+    {
+        if (!OpenClipboard(IntPtr.Zero)) throw new COMException("Clipboard busy", ClipboardBusy);
+        try { return MatchesBytes(format, expected) ? GetClipboardSequenceNumber() : 0; }
+        finally { CloseClipboard(); }
+    }
+
+    internal static bool MatchesBytes(uint format, byte[] expected)
+    {
+        var memory = GetClipboardData(format);
+        if (memory == IntPtr.Zero || GlobalSize(memory) < (nuint)expected.Length) return false;
+        var pointer = GlobalLock(memory);
+        if (pointer == IntPtr.Zero) return false;
+        try
+        {
+            var actual = new byte[expected.Length];
+            Marshal.Copy(pointer, actual, 0, actual.Length);
+            return actual.AsSpan().SequenceEqual(expected);
+        }
+        finally { GlobalUnlock(memory); }
+    }
+
     private static IntPtr AllocateBytes(byte[] bytes)
     {
         var memory = GlobalAlloc(0x42, (nuint)Math.Max(1, bytes.Length));
@@ -66,8 +88,11 @@ internal static class LibraryClipboard
     [DllImport("user32.dll", SetLastError = true)] private static extern bool CloseClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetClipboardData(uint format, IntPtr memory);
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardData(uint format);
+    [DllImport("user32.dll")] internal static extern uint GetClipboardSequenceNumber();
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalAlloc(uint flags, nuint bytes);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GlobalLock(IntPtr memory);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalUnlock(IntPtr memory);
     [DllImport("kernel32.dll")] private static extern IntPtr GlobalFree(IntPtr memory);
+    [DllImport("kernel32.dll")] private static extern nuint GlobalSize(IntPtr memory);
 }

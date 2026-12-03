@@ -64,6 +64,7 @@ public partial class SettingsPage : UserControl
     }
 
     internal void ShowQuickTools(bool quickTools) => ShowSection(quickTools ? "快捷键" : "通用与诊断");
+    internal void ScrollToTop() => SettingsScroll.ScrollToTop();
 
     internal void ShowSection(string section)
     {
@@ -89,6 +90,7 @@ public partial class SettingsPage : UserControl
             VerticalCheckBox.IsChecked = s.Capture.VerticalText;
             MangaCheckBox.IsChecked = s.UseMangaModels;
             VerboseCheckBox.IsChecked = s.VerboseLogging;
+            AutoPasteCheckBox.IsChecked = s.ClipboardAutoPaste;
             StartupCheckBox.IsChecked = StartupService.IsEnabled;
             foreach (var binding in HotkeyBindings.Resolve(s))
             {
@@ -142,6 +144,26 @@ public partial class SettingsPage : UserControl
         else return;
         ShowSaveStatus(_saveSettings());
         OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void AutoPaste_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var settings = SettingsService.Instance.Current;
+        var previous = settings.ClipboardAutoPaste;
+        var enabled = AutoPasteCheckBox.IsChecked == true;
+        if (enabled == previous) return;
+        settings.ClipboardAutoPaste = enabled;
+        if (_saveSettings())
+        {
+            ClipboardSettingsStatus.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        settings.ClipboardAutoPaste = previous;
+        AutoPasteCheckBox.IsChecked = previous;
+        ClipboardSettingsStatus.Text = "设置保存失败，已恢复原值。请检查目录权限后重试。";
+        ClipboardSettingsStatus.Visibility = Visibility.Visible;
     }
 
     private void Startup_Changed(object sender, RoutedEventArgs e)

@@ -66,6 +66,12 @@ public partial class ScreenTranslatePreferencesPage : UserControl
     }
     public void ShowQuickTools() { Tabs.SelectedIndex = 2; EnsureSelectedPage(); }
     public void ShowOcr() { Tabs.SelectedIndex = 0; EnsureSelectedPage(); }
+    internal void ShowClipboardSettings()
+    {
+        Tabs.SelectedIndex = 3;
+        EnsureSelectedPage();
+        _advanced?.ScrollToTop();
+    }
     public void ShowAiSettings()
     {
         Tabs.SelectedIndex = 1;

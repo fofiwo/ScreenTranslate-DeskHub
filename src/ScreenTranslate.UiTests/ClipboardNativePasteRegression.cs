@@ -14,7 +14,7 @@ namespace OverTranslate.Tests;
 public sealed partial class ScreenTranslateShellTests
 {
     // 独立进程的两个原生输入框，验证真实前台、插入点和 SendInput，不访问用户应用。
-    private static void VerifyNativeClipboardPaste()
+    private static void VerifyNativeClipboardPaste(bool foregroundOnly = false)
     {
         var folder = Path.Combine(Path.GetTempPath(), "clipboard-native-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -65,27 +65,63 @@ public sealed partial class ScreenTranslateShellTests
             // 隐藏 PowerShell 控制台的启动标志也会隐藏第一个 WinForms 窗口；只显示本测试创建的编辑器。
             NativePasteShowWindow(target, 5);
             Assert.True(NativePasteIsWindowVisible(target), "The synthetic editor must be visible before testing foreground paste.");
-            NativePasteSetForeground(target);
-            PumpUntil(() => NativePasteGetForeground() == target);
-            var destination = OriginalApplicationPaste.CaptureTarget();
-            Assert.Equal(target, destination.Window); Assert.Equal(focus, destination.Focus);
+            var destination = new OriginalApplicationPaste.Target(target, focus, (uint)process.Id);
+            if (!foregroundOnly)
+            {
+                NativePasteSetForeground(target);
+                PumpUntil(() => NativePasteGetForeground() == target);
+                Assert.Equal(destination, OriginalApplicationPaste.CaptureTarget());
+            }
 
             var store = new ClipboardHistoryStore(Path.Combine(folder, "history"));
             store.Add(new() { Text = "回填", Source = "fixture.exe" });
             window = new ClipboardHistoryWindow(store, settings: new AppSettings(), saveSettings: () => true);
             window.ShowPanel(); PumpUntil(() => !window.IsRefreshing && window.IsActive);
-            var action = window.ActivateSelectedAsync();
-            PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
-            Assert.False(window.IsVisible);
-            var result = Path.Combine(folder, "result.txt");
-            PumpUntil(() => File.Exists(result) && File.ReadAllText(result) == "left回填right");
-            Assert.Equal(target, NativePasteGetForeground());
+            if (foregroundOnly)
+            {
+                NativePasteShowWindow(target, 7); // SW_SHOWMINNOACTIVE
+                Assert.True(NativePasteIsIconic(target));
+                var sends = 0;
+                Task<bool> ObserveSend()
+                {
+                    Assert.Equal(target, NativePasteGetForeground());
+                    Assert.False(NativePasteIsIconic(target));
+                    sends++;
+                    return Task.FromResult(true);
+                }
+
+                var restored = OriginalApplicationPaste.PasteAsync(window, destination, sendPaste: ObserveSend);
+                PumpUntil(() => restored.IsCompleted);
+                Assert.True(restored.GetAwaiter().GetResult());
+                Assert.Equal(1, sends);
+                Assert.False(window.IsVisible);
+
+                window.ShowPanel(); PumpUntil(() => !window.IsRefreshing && window.IsActive);
+                var checks = 0;
+                var replaced = OriginalApplicationPaste.PasteAsync(window, destination,
+                    isClipboardCurrent: () => ++checks == 1, sendPaste: ObserveSend);
+                PumpUntil(() => replaced.IsCompleted);
+                Assert.False(replaced.GetAwaiter().GetResult());
+                Assert.True(checks > 1);
+                Assert.Equal(1, sends);
+                Assert.True(window.IsVisible);
+            }
+            else
+            {
+                var action = window.ActivateSelectedAsync();
+                PumpUntil(() => action.IsCompleted); action.GetAwaiter().GetResult();
+                Assert.False(window.IsVisible);
+                var result = Path.Combine(folder, "result.txt");
+                PumpUntil(() => File.Exists(result) && File.ReadAllText(result) == "left回填right");
+                Assert.Equal(target, NativePasteGetForeground());
+            }
 
             // 原目标已关闭时保留面板和已复制内容，不发送到另一个前台窗口。
             File.WriteAllText(Path.Combine(folder, "stop"), "");
             PumpUntil(() => process.HasExited);
             window.ShowPanel(); PumpUntil(() => !window.IsRefreshing && window.IsActive);
-            var rejected = OriginalApplicationPaste.PasteAsync(window, destination);
+            var rejected = OriginalApplicationPaste.PasteAsync(window, destination,
+                sendPaste: foregroundOnly ? () => throw new InvalidOperationException("A closed target must not receive input.") : null);
             PumpUntil(() => rejected.IsCompleted);
             Assert.False(rejected.GetAwaiter().GetResult());
             Assert.True(window.IsVisible);
@@ -105,6 +141,8 @@ public sealed partial class ScreenTranslateShellTests
     private static extern IntPtr NativePasteGetForeground();
     [DllImport("user32.dll", EntryPoint = "IsWindowVisible")]
     private static extern bool NativePasteIsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", EntryPoint = "IsIconic")]
+    private static extern bool NativePasteIsIconic(IntPtr window);
     [DllImport("user32.dll", EntryPoint = "ShowWindow")]
     private static extern bool NativePasteShowWindow(IntPtr window, int command);
 }

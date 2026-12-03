@@ -169,6 +169,13 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyUpdateEntries();
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_POPUP_WHEEL_ONLY") == "1")
+                {
+                    VerifyLibraryWheelWithoutClick();
+                    VerifyRealtimeLanguageWheelWithoutClick();
+                    VerifyClipboardPointerActivation();
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_POINTER_ONLY") == "1")
                 {
                     VerifyClipboardPointerActivation();
@@ -196,8 +203,19 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyClipboardWriteUnderContention();
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_RICH_CLICK_ONLY") == "1")
+                {
+                    VerifyClipboardRichClickResponsiveness();
+                    return;
+                }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_FOREGROUND_ONLY") == "1")
+                {
+                    VerifyNativeClipboardPaste(foregroundOnly: true);
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_INTERACTION_ONLY") == "1")
                 {
+                    VerifyClipboardRichClickResponsiveness();
                     VerifyClipboardClickPaste();
                     if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_NATIVE") == "1") VerifyNativeClipboardPaste();
                     return;
@@ -548,10 +566,13 @@ public sealed partial class ScreenTranslateShellTests
         finally { screenshotToggle.IsChecked = previousEnabled; }
         Render(shell, "shortcuts", 1100, 680);
         Assert.Equal(FontWeights.Normal, ((TextBlock)quick.FindName("HotkeyStatus")).FontWeight);
-        tabs.SelectedIndex = 3;
+        shell.ShowClipboardSettings();
+        Assert.Equal("通用与诊断", ((TabItem)tabs.SelectedItem).Header);
         var advanced = Assert.IsType<SettingsPage>(((ContentControl)preferences.FindName("AdvancedHost")).Content);
         Assert.Equal(Visibility.Collapsed, ((FrameworkElement)advanced.FindName("HotkeySection")).Visibility);
         Assert.Equal(Visibility.Visible, ((FrameworkElement)advanced.FindName("AdvancedOptions")).Visibility);
+        var autoPaste = Assert.IsType<CheckBox>(advanced.FindName("AutoPasteCheckBox"));
+        Assert.Equal(SettingsService.Instance.Current.ClipboardAutoPaste, autoPaste.IsChecked);
         Render(shell, "general", 1100, 680);
         tabs.SelectedIndex = 1;
         var services = Assert.IsType<SettingsPage>(((ContentControl)preferences.FindName("ServiceOptionsHost")).Content);
