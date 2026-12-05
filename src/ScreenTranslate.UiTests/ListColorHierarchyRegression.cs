@@ -22,6 +22,9 @@ public sealed partial class ScreenTranslateShellTests
         }
         var history = new ClipboardHistoryStore(System.IO.Path.Combine(directory, "colors", "clipboard"));
         for (var i = 0; i < 6; i++) history.Add(new() { Text = $"剪贴板内容 {i + 1}\n这是一条用于检查条目层级的记录。", Source = "fixture.exe" });
+        history.Add(new() { Text = "RGB(256, 248, 155)", Source = "fixture.exe" });
+        history.Add(new() { Text = "RGB(139, 248, 155)", Source = "fixture.exe" });
+        history.Add(new() { Text = "#8BF89B", Source = "fixture.exe" });
         var library = new LibraryWindow(store, copy: _ => { });
         var clipboard = new ClipboardHistoryWindow(history, _ => Task.CompletedTask,
             systemHistory: new FixtureClipboardHistory(), settings: new AppSettings(), saveSettings: () => true,
@@ -59,6 +62,21 @@ public sealed partial class ScreenTranslateShellTests
                     if (theme == "Light")
                         Assert.Equal(Colors.White, ((SolidColorBrush)historyList.Background).Color);
                     VerifyListSurfaces(historyList);
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var item = Assert.IsType<ClipboardRecordView>(historyList.Items[i]);
+                        var row = Assert.IsType<ListBoxItem>(historyList.ItemContainerGenerator.ContainerFromIndex(i));
+                        var swatch = Assert.Single(Visuals<Border>(row).Where(b => b.Name == "ColorSwatch"));
+                        Assert.Contains(Visuals<TextBlock>(row), text => text.Text == item.Record.Text);
+                        if (i < 2)
+                        {
+                            Assert.True(swatch.IsVisible);
+                            Assert.False(swatch.IsHitTestVisible);
+                            Assert.Equal(Color.FromRgb(139, 248, 155), Assert.IsType<SolidColorBrush>(swatch.Background).Color);
+                        }
+                        else
+                            Assert.Equal(Visibility.Collapsed, swatch.Visibility);
+                    }
                     Render(clipboard, $"colors-{theme}-clipboard-{minimum}", (int)clipboard.Width, (int)clipboard.Height);
                 }
             }

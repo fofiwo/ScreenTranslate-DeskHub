@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,6 +44,40 @@ internal sealed class ClipboardRecordView(ClipboardRecord record, ClipboardHisto
     public string Query { get; } = query;
     public (string Text, string Query) PreviewMatch => (Preview, Query);
     public (string Text, string Query) SourceMatch => (Record.SourceLabel, Query);
+    public SolidColorBrush? ColorSwatch
+    {
+        get
+        {
+            if (HasFiles || Record.HasImage || !TryParseColorValue(Record.Text.AsSpan().Trim(), out var color))
+                return null;
+
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+    }
+
+    private static bool TryParseColorValue(ReadOnlySpan<char> text, out System.Windows.Media.Color color)
+    {
+        color = default;
+        if (text.Length == 7 && text[0] == '#')
+            return OverTranslate.Controls.ColorPicker.TryParseHex(text.ToString(), out color);
+
+        if (!text.StartsWith("RGB(", StringComparison.OrdinalIgnoreCase) || text[^1] != ')')
+            return false;
+
+        var channels = text[4..^1];
+        Span<Range> parts = stackalloc Range[3];
+        if (channels.Split(parts, ',', StringSplitOptions.TrimEntries) != 3 ||
+            !byte.TryParse(channels[parts[0]], NumberStyles.None, CultureInfo.InvariantCulture, out var red) ||
+            !byte.TryParse(channels[parts[1]], NumberStyles.None, CultureInfo.InvariantCulture, out var green) ||
+            !byte.TryParse(channels[parts[2]], NumberStyles.None, CultureInfo.InvariantCulture, out var blue))
+            return false;
+
+        color = System.Windows.Media.Color.FromRgb(red, green, blue);
+        return true;
+    }
+
     public string Preview
     {
         get
