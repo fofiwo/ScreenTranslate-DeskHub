@@ -276,9 +276,18 @@
          <TextBlock Text="{Binding FolderLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppAccent}" VerticalAlignment="Center"/>
         </StackPanel>
        </Border>
-       <TextBlock controls:HighlightedText.Match="{Binding PreviewMatch}" Background="Transparent"
-        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" LineHeight="18"
-        MouseEnter="HoverTarget_Enter" MouseLeave="HoverArea_Leave"/>
+       <DockPanel>
+        <Border x:Name="ColorSwatch" DockPanel.Dock="Left" Background="{Binding ColorSwatch}"
+         Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Top" CornerRadius="4"
+         BorderBrush="{DynamicResource AppTextSecondary}" BorderThickness="1" IsHitTestVisible="False">
+         <Border.Style><Style TargetType="Border"><Style.Triggers>
+          <Trigger Property="Background" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+         </Style.Triggers></Style></Border.Style>
+        </Border>
+        <TextBlock controls:HighlightedText.Match="{Binding PreviewMatch}" Background="Transparent"
+         TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="54" LineHeight="18"
+         MouseEnter="HoverTarget_Enter" MouseLeave="HoverArea_Leave"/>
+       </DockPanel>
        <Image Source="{Binding Thumbnail}" Stretch="Uniform" MaxHeight="65" MaxWidth="340" HorizontalAlignment="Left"
         ToolTipOpening="ImagePreview_Opening" ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="60000"
         AutomationProperties.Name="图片缩略图，悬停放大查看">
