@@ -123,7 +123,7 @@ public partial class ScreenCaptureWindow
         _snipToolbar!.Visibility = showSelection || _snipTool == SnipTool.Picker ? Visibility.Visible : Visibility.Collapsed;
         _snipWelcome!.Visibility = !_isDragging && !_hasSelection && _snipTool != SnipTool.Picker ? Visibility.Visible : Visibility.Collapsed;
         RefreshSnipDrawing(); LayoutSnipToolbar();
-        if (_snipColorHud?.Visibility == Visibility.Visible) UpdateSnipColor(Mouse.GetPosition(this));
+        if (_snipColorHud?.Background is not null) UpdateSnipColor(Mouse.GetPosition(this));
     }
 
     private Int32Rect GetSnipCropRect(Rect selection, BitmapSource desktop)
@@ -309,8 +309,10 @@ public partial class ScreenCaptureWindow
         _snipColorHud!.Background = luminance >= 0.179
             ? System.Windows.Media.Brushes.Black : System.Windows.Media.Brushes.White;
         var region = new Rect(0, 0, Math.Max(1, _snipCanvas!.ActualWidth), Math.Max(1, _snipCanvas.ActualHeight));
-        if (_hasSelection) region.Intersect(_selectionWpfRect);
-        if (region.IsEmpty || region.Width <= 0 || region.Height <= 0)
+        var hasFrame = _hasSelection || _isDragging;
+        var frame = _isDragging ? Normalize(_startPoint, point) : _selectionWpfRect;
+        var selection = hasFrame ? Rect.Intersect(region, frame) : Rect.Empty;
+        if (hasFrame && selection.IsEmpty)
         {
             _snipColorHud!.Visibility = Visibility.Collapsed;
             return color;
@@ -330,13 +332,39 @@ public partial class ScreenCaptureWindow
         _snipColorHud!.Visibility = Visibility.Visible;
         _snipColorHud.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = _snipColorHud.DesiredSize;
-        var x = _hasSelection ? region.Left + inset : point.X + 20;
-        var y = _hasSelection ? region.Bottom - inset - size.Height : point.Y + 24;
-        x = Math.Clamp(x, region.Left, Math.Max(region.Left, region.Right - size.Width));
-        y = Math.Clamp(y, region.Top, Math.Max(region.Top, region.Bottom - size.Height));
-        Canvas.SetLeft(_snipColorHud, x);
-        Canvas.SetTop(_snipColorHud, y);
+        var maxX = Math.Max(region.Left, region.Right - size.Width);
+        var maxY = Math.Max(region.Top, region.Bottom - size.Height);
+        if (!hasFrame)
+        {
+            Canvas.SetLeft(_snipColorHud, Math.Clamp(point.X + 20, region.Left, maxX));
+            Canvas.SetTop(_snipColorHud, Math.Clamp(point.Y + 24, region.Top, maxY));
+            return color;
+        }
+
+        const double gap = 8;
+        var alignedX = Math.Clamp(selection.Right - size.Width, region.Left, maxX);
+        var alignedY = Math.Clamp(selection.Top, region.Top, maxY);
+        var toolbar = Rect.Empty;
+        if (_snipToolbar is { Visibility: Visibility.Visible } &&
+            double.IsFinite(Canvas.GetLeft(_snipToolbar)) && double.IsFinite(Canvas.GetTop(_snipToolbar)))
+            toolbar = new Rect(new Point(Canvas.GetLeft(_snipToolbar), Canvas.GetTop(_snipToolbar)), _snipToolbar.DesiredSize);
+
+        if (!TryPlace(alignedX, selection.Top - gap - size.Height) &&
+            !TryPlace(selection.Right + gap, alignedY) &&
+            !TryPlace(selection.Left - gap - size.Width, alignedY) &&
+            !TryPlace(alignedX, selection.Bottom + gap) &&
+            (toolbar.IsEmpty || !TryPlace(alignedX, Math.Max(selection.Bottom, toolbar.Bottom) + gap)))
+            _snipColorHud.Visibility = Visibility.Collapsed;
         return color;
+
+        bool TryPlace(double x, double y)
+        {
+            var bounds = new Rect(new Point(x, y), size);
+            if (!region.Contains(bounds) || toolbar.IntersectsWith(bounds)) return false;
+            Canvas.SetLeft(_snipColorHud, x);
+            Canvas.SetTop(_snipColorHud, y);
+            return true;
+        }
     }
 
     internal async Task CopySnipColorAsync(Point? point = null, Action<string>? write = null)

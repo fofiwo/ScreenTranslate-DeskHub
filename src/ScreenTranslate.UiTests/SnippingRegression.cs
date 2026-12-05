@@ -306,8 +306,8 @@ public sealed partial class ScreenTranslateShellTests
             var hudForeground = Assert.IsType<SolidColorBrush>(((TextBlock)Get("_snipColorLabel")!).Foreground).Color;
             var hudBackground = Assert.IsType<SolidColorBrush>(((Border)hud).Background).Color;
             Assert.True(Contrast(hudForeground, hudBackground) >= 4.5);
-            Assert.InRange(Canvas.GetLeft(hud), 100 / sx, 700 / sx - hud.ActualWidth);
-            Assert.InRange(Canvas.GetTop(hud), 100 / sy, 400 / sy - hud.ActualHeight);
+            Assert.Equal(700 / sx, Canvas.GetLeft(hud) + hud.ActualWidth, 5);
+            Assert.True(Canvas.GetTop(hud) + hud.ActualHeight < 100 / sy);
             AssertInside((FrameworkElement)capture.Content, hud);
             Render(capture, "snip-live-color", (int)(1000 / sx), (int)(700 / sy), sx);
             Complete(capture.CopySnipColorAsync(inside, _ => throw new InvalidOperationException("fixture")));
@@ -434,9 +434,21 @@ public sealed partial class ScreenTranslateShellTests
                     capture.UpdateSnipColor(new Point(150 / sx, 150 / sy)); capture.UpdateLayout();
                     var hud = (FrameworkElement)Get("_snipColorHud")!;
                     Assert.Equal(Visibility.Visible, hud.Visibility);
-                    Assert.InRange(Canvas.GetLeft(hud), 100, 160 - hud.ActualWidth);
-                    Assert.InRange(Canvas.GetTop(hud), 100, 125 - hud.ActualHeight);
-                    Assert.DoesNotContain("RGB", ((TextBlock)Get("_snipColorLabel")!).Text);
+                    Assert.True(Canvas.GetTop(hud) + hud.ActualHeight < 100);
+                    Assert.Contains("RGB", ((TextBlock)Get("_snipColorLabel")!).Text);
+                    AssertInside((FrameworkElement)capture.Content, hud);
+
+                    var atTop = new Rect(capture.ActualWidth - 60, 0, 60, 25);
+                    Set("_selectionWpfRect", atTop);
+                    Invoke("UpdateSelectionVisuals");
+                    capture.UpdateSnipColor(new Point(150 / sx, 150 / sy)); capture.UpdateLayout();
+                    Assert.Equal(Visibility.Visible, hud.Visibility);
+                    AssertInside((FrameworkElement)capture.Content, hud);
+                    Assert.False(atTop.IntersectsWith(new Rect(Canvas.GetLeft(hud), Canvas.GetTop(hud), hud.ActualWidth, hud.ActualHeight)));
+
+                    Set("_selectionWpfRect", new Rect(0, 0, capture.ActualWidth, capture.ActualHeight));
+                    capture.UpdateSnipColor(new Point(150 / sx, 150 / sy));
+                    Assert.Equal(Visibility.Collapsed, hud.Visibility);
                     continue;
                 }
                 var points = (List<Point>)Get("_snipPoints")!;
@@ -541,11 +553,10 @@ public sealed partial class ScreenTranslateShellTests
             Assert.Contains("RGB", label.Text);
             Set("_selectionWpfRect", new Rect(100, 100, 160, 70));
             capture.UpdateSnipColor(new Point(150, 150)); capture.UpdateLayout();
-            Assert.DoesNotContain("RGB", label.Text);
-            Assert.Equal(new[] { "#000000", "C 复制" }, label.Text.Split('\n'));
+            Assert.Contains("RGB", label.Text);
             var hud = (FrameworkElement)Get("_snipColorHud")!;
-            Assert.InRange(Canvas.GetLeft(hud) + hud.ActualWidth, 100, 260);
-            Assert.InRange(Canvas.GetTop(hud) + hud.ActualHeight, 100, 170);
+            Assert.Equal(260, Canvas.GetLeft(hud) + hud.ActualWidth, 5);
+            Assert.True(Canvas.GetTop(hud) + hud.ActualHeight < 100);
             var background = Assert.IsType<SolidColorBrush>(((Border)hud).Background).Color;
             Assert.True(Contrast(((SolidColorBrush)label.Foreground).Color, background) >= 4.5);
             Assert.False(hud.IsHitTestVisible);
