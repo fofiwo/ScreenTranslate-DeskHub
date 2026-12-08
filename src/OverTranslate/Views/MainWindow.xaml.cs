@@ -677,6 +677,8 @@ public partial class MainWindow : Window
             if (!capture.PrepareForProcessing(out _) || capture.CroppedBitmap is null)
                 throw new InvalidOperationException("无法读取框选区域。");
             using var bitmap = ClonePixels(capture.CroppedBitmap);
+            // 选区像素已独立保存，识别和复制在后台等待时即可退出框选界面。
+            capture.Hide();
             var settings = SettingsService.Instance.Current;
             var copied = await OcrExtraction.CopyAsync(
                 ct => AppServices.Ocr.RecognizeTextAsync(bitmap, settings.SourceLanguage, ct),

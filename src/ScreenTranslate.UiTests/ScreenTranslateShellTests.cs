@@ -47,6 +47,11 @@ public sealed partial class ScreenTranslateShellTests
                     Source = new Uri("pack://application:,,,/ScreenTranslate;component/Resources/Strings.zh-Hans.xaml", UriKind.Absolute)
                 };
                 ApplyTheme(app, "Light");
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_OCR_SELECTION_ONLY") == "1")
+                {
+                    VerifyOcrSelectionDismissal();
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_PROMPT_CATEGORIES_ONLY") == "1")
                 {
                     VerifyPromptCategories(libraryDirectory);
@@ -238,6 +243,7 @@ public sealed partial class ScreenTranslateShellTests
                 VerifySnippingTools();
                 Checkpoint("snipping tools complete");
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_SNIP_ONLY") == "1") return;
+                VerifyOcrSelectionDismissal();
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_LAYOUT_ONLY") == "1")
                 {
                     shell = new ShellWindow(() => new LibraryState(), () => { });
