@@ -63,6 +63,8 @@ public sealed partial class ScreenTranslateShellTests
             settings.Ocr = savedOcr;
             settings.LiveCaptureOverlay = savedLiveOverlay;
             if (!closed) main.ForceCloseOverlays();
+            // 测试窗口的关闭不能触发整个 WPF 测试进程的退出流程。
+            typeof(MainWindow).GetField("_exitingApplication", flags)!.SetValue(main, true);
             main.Close();
         }
     }
