@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using OverTranslate.Services.ClipboardHistory;
 using OverTranslate.Services;
@@ -76,6 +77,7 @@ public sealed partial class ScreenTranslateShellTests
 
     private static void VerifyClipboardClickPaste()
     {
+        VerifyClipboardImeDocumentFeed();
         var folder = Path.Combine(Path.GetTempPath(), "clipboard-interaction-" + Guid.NewGuid().ToString("N"));
         var store = new ClipboardHistoryStore(folder);
         store.Add(new() { Text = "自动回填回归测试", Source = "fixture.exe" });
@@ -235,6 +237,51 @@ public sealed partial class ScreenTranslateShellTests
         VerifyClipboardPointerActivation();
         VerifyClipboardStorageDirectory();
         VerifyClipboardDragOut();
+    }
+
+    private static void VerifyClipboardImeDocumentFeed()
+    {
+        const int wmImeRequest = 0x0288;
+        const int imrReconvertString = 0x0004;
+        const int imrDocumentFeed = 0x0007;
+        var folder = Path.Combine(Path.GetTempPath(), "clipboard-ime-" + Guid.NewGuid().ToString("N"));
+        var store = new ClipboardHistoryStore(folder);
+        var record = store.Add(new() { Text = "合成中文搜索" });
+        store.Add(new() { Text = "other fixture" });
+        var window = new ClipboardHistoryWindow(store, settings: new AppSettings(), saveSettings: () => true,
+            syncActivities: new OverTranslate.Services.Lan.SyncActivityStore(Path.Combine(folder, "activity.json")))
+        { Left = -10000, Top = -10000 };
+        var query = (TextBox)window.FindName("SearchBox");
+        HwndSourceHook nextHook = (IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+        {
+            // 让断言不依赖 CI 是否安装中文输入法。覆盖的两项都是合法的缓冲区大小查询。
+            if (message != wmImeRequest || lParam != IntPtr.Zero
+                || (long)wParam is not (imrReconvertString or imrDocumentFeed)) return IntPtr.Zero;
+            handled = true;
+            return new IntPtr(1);
+        };
+        window.SourceInitialized += (_, _) => ((HwndSource)PresentationSource.FromVisual(window)).AddHook(nextHook);
+        try
+        {
+            window.SetWindowPinned(true);
+            window.ShowPanel();
+            PumpUntil(() => !window.IsRefreshing && query.IsKeyboardFocusWithin);
+            var hwnd = new WindowInteropHelper(window).Handle;
+            Assert.Equal(IntPtr.Zero, SendMessage(hwnd, wmImeRequest, new IntPtr(imrDocumentFeed), IntPtr.Zero));
+            Assert.Equal(new IntPtr(1), SendMessage(hwnd, wmImeRequest, new IntPtr(imrReconvertString), IntPtr.Zero));
+            Assert.True(InputMethod.GetIsInputMethodEnabled(query));
+            TextCompositionManager.StartComposition(new TextComposition(InputManager.Current, query, "中文", TextCompositionAutoComplete.On));
+            Assert.Equal("中文", query.Text);
+            PumpUntil(() => !window.IsRefreshing);
+            Assert.Single(((ListBox)window.FindName("HistoryList")).Items);
+            Assert.Equal(record.Id, window.SelectedRecord?.Id);
+        }
+        finally
+        {
+            window.Close();
+            GC.KeepAlive(nextHook);
+            Directory.Delete(folder, true);
+        }
     }
 
     private static void VerifyClipboardFirstWake(bool click, bool cancel = false, bool slow = false)

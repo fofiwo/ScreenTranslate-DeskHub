@@ -198,6 +198,11 @@ public sealed partial class ScreenTranslateShellTests
                     VerifyClipboardStorageDirectory();
                     return;
                 }
+                if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_IME_ONLY") == "1")
+                {
+                    VerifyClipboardImeDocumentFeed();
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("SCREEN_TRANSLATE_CLIPBOARD_DRAG_ONLY") == "1")
                 {
                     VerifyClipboardDragOut();

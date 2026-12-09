@@ -31,6 +31,8 @@
 
 剪贴板面板程序化聚焦（2026-11-17）：搜索框使用 `Keyboard.Focus` 保留键盘与 IME 输入，不使用会主动唤起触摸输入面板的 `UIElement.Focus`。0.3.42 日用版转储确认后者在快捷键唤醒时重入 `ImmComposition.OnWmImeRequest_ReconvertString`，于原生指针转换处发生访问冲突；不能将此退出归因于同步否定回执，也不能靠吞异常恢复。`SCREEN_TRANSLATE_CLIPBOARD_INTERACTION_ONLY` 的首次唤醒测试不再禁用搜索框 IME；真实第三方输入法组合仍须单独验收。
 
+剪贴板浮窗切换（2026-12-09）：反复创建、预览和收起含合成记录的窗口时，本机中文输入法发出 `WM_IME_REQUEST / IMR_DOCUMENTFEED`，WPF 在读取 `RECONVERTSTRING` 缓冲区时崩溃。剪贴板窗口在 WPF 前对这一可选的文档上下文请求返回零。输入法组合、候选、其他 IME 请求和键盘搜索继续使用 WPF。输入法可利用文档上下文提高候选准确率，此窗口的可选上下文反馈已关闭。`SCREEN_TRANSLATE_CLIPBOARD_IME_ONLY` 验证 Win32 消息分发及中文文本组合进入搜索框。[Windows 文档](https://learn.microsoft.com/en-us/windows/win32/intl/imr-documentfeed)。
+
 ## 2. 剪贴板列表、图片和连续捕获
 
 历史纯文本复制在后台通过 Win32 一次提交 Unicode 正文和防回录标记，跳过 WPF 的 `OleSetClipboard` 与 `OleFlushClipboard`。仅在系统剪贴板被占用时重试，间隔约 25 ms，启动后约 1.25 秒仍不可用则交给原有的失败提示。HTML、RTF、文件和图片保留原有格式，准备数据及执行 OLE 写入和刷新都放在后台 STA 线程。等待写入期间，面板仍可处理输入。`SCREEN_TRANSLATE_CLIPBOARD_RICH_CLICK_ONLY=1` 通过真实 WPF 点击路由、合成富文本和替身写入验证慢写入期间界面继续处理消息、格式和防回录标记保留，以及写完才启动粘贴。`SCREEN_TRANSLATE_CLIPBOARD_WRITE_PERF_ONLY=1` 使用 10,023 字符的合成纯文本验证占用时输入响应、写入成功及标记保留，运行时会替换系统剪贴板。

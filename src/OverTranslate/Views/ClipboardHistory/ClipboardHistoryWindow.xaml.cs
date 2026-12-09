@@ -264,7 +264,11 @@ public partial class ClipboardHistoryWindow : Window
         SourceInitialized += (_, _) =>
         {
             _windowSource = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
-            _windowSource?.AddHook(WindowMessage);
+            if (_windowSource is { } source)
+            {
+                InstallImeDocumentFeedGuard(source.Handle);
+                source.AddHook(WindowMessage);
+            }
         };
         Icon = AppIconService.CreateCompactIcon();
         _store.Changed += Store_Changed;
