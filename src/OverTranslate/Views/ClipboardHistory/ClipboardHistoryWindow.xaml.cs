@@ -214,7 +214,7 @@ public partial class ClipboardHistoryWindow : Window
     private int _refreshVersion;
     private int _changeQueued;
     private IReadOnlyList<ClipboardRecord>? _shownSnapshot;
-    private string _shownCategory = "", _shownQuery = "";
+    private string _shownTab = "", _shownQuery = "";
     private Dictionary<string, ClipboardRecordView> _views = new();
     internal bool IsRefreshing => _refreshing;
     private bool _closed;
@@ -440,11 +440,13 @@ public partial class ClipboardHistoryWindow : Window
                 // 只有连续搜索输入需要防抖；唤醒和数据刷新立即处理。
                 if (_debounceRefresh) await Task.Delay(100, _lifetime.Token);
                 if (version != _refreshVersion) continue;
-                var category = (TypeFilter.SelectedItem as ListBoxItem)?.Content as string ?? "全部";
+                var tab = (TypeFilter.SelectedItem as ListBoxItem)?.Content as string ?? "全部";
+                var showPinned = PinnedTab?.IsSelected == true;
+                var category = showPinned ? "全部" : tab;
                 var query = SearchBox.Text.Trim();
                 var previous = _views;
                 var shown = _shownSnapshot;
-                var sameFilter = category == _shownCategory && query == _shownQuery;
+                var sameFilter = tab == _shownTab && query == _shownQuery;
                 var result = await Task.Run(() =>
                 {
                     var all = _store.Read();
@@ -453,7 +455,7 @@ public partial class ClipboardHistoryWindow : Window
                     foreach (var record in all)
                     {
                         if (_lifetime.IsCancellationRequested || version != Volatile.Read(ref _refreshVersion)) break;
-                        if (record.Matches(category, query))
+                        if (record.IsPinned == showPinned && record.Matches(category, query))
                             items.Add(previous.TryGetValue(record.Id, out var view) && ReferenceEquals(view.Record, record) && view.Query == query
                                 ? view : new ClipboardRecordView(record, _store, query));
                     }
@@ -469,10 +471,14 @@ public partial class ClipboardHistoryWindow : Window
                     HistoryList.ItemsSource = items;
                     HistoryList.SelectedItem = items.FirstOrDefault(r => r.Record.Id == id) ?? items.FirstOrDefault();
                     EmptyState.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                    EmptyTitle.Text = result.all.Count == 0 ? "还没有剪贴板记录" : "没有匹配的记录";
-                    EmptyHint.Text = result.all.Count == 0 ? "复制内容后会自动记录，也可在设置菜单导入系统历史" : "试试其他关键词或切换分类";
+                    (EmptyTitle.Text, EmptyHint.Text) = (showPinned, query.Length == 0, result.all.Count == 0) switch
+                    {
+                        (true, true, _) => ("还没有置顶记录", "在其他分类中点击条目上的图钉，即可置顶"),
+                        (_, _, true) => ("还没有剪贴板记录", "复制内容后会自动记录，也可在设置菜单导入系统历史"),
+                        _ => ("没有匹配的记录", "试试其他关键词或切换分类")
+                    };
                     CountText.Text = items.Count == result.all.Count ? $"{result.all.Count} 条记录" : $"{items.Count} / {result.all.Count} 条";
-                    _shownSnapshot = result.all; _shownCategory = category; _shownQuery = query;
+                    _shownSnapshot = result.all; _shownTab = tab; _shownQuery = query;
                 }
                 _filterPending = false; HistoryList.IsEnabled = true;
                 RevealCopiedRecord();
@@ -504,7 +510,7 @@ public partial class ClipboardHistoryWindow : Window
             if (_closed || !IsVisible || _filterPending || _revealCopiedId != id || !HistoryList.Items.Contains(view)) return;
             HistoryList.ScrollIntoView(view);
             HistoryList.UpdateLayout();
-            // 当前列表使用按项滚动；让刚复制项成为视口首项，同时保留置顶分组。
+            // 当前列表使用按项滚动；让刚复制项成为视口首项。
             FindScrollViewer(HistoryList)?.ScrollToVerticalOffset(HistoryList.Items.IndexOf(view));
             _revealCopiedId = null;
         });

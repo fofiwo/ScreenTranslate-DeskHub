@@ -194,8 +194,9 @@ public sealed partial class ScreenTranslateShellTests
             var status = (TextBlock)window.FindName("StatusText");
             var query = (System.Windows.Controls.TextBox)window.FindName("SearchBox");
             var filter = (ListBox)window.FindName("TypeFilter");
+            var pinnedTab = filter.Items.Cast<ListBoxItem>().Last();
             Assert.Empty(list.Items); Assert.Equal(0, importReads);
-            Assert.Equal(new[] { "全部", "文本", "图片", "链接", "文件", "代码", "富文本", "设备与同步" },
+            Assert.Equal(new[] { "全部", "文本", "图片", "链接", "文件", "代码", "富文本", "设备与同步", "置顶" },
                 filter.Items.Cast<ListBoxItem>().Select(item => item.Content));
             Assert.Equal(0, filter.SelectedIndex);
             Assert.False(((Button)window.FindName("SendFilesButton")).IsVisible);
@@ -275,13 +276,34 @@ public sealed partial class ScreenTranslateShellTests
             var pin = window.TogglePinAsync(); PumpUntil(() => pin.IsCompleted); pin.GetAwaiter().GetResult();
             Assert.True(new ClipboardHistoryStore(folder).Read().Single(i => i.Id == text.Id).IsPinned);
             Assert.Empty(copied); Assert.True(window.IsVisible);
-            query.Clear(); window.RefreshViews(); PumpUntil(() => !window.IsRefreshing); Assert.Equal(text.Id, ((ClipboardRecordView)list.Items[0]).Record.Id);
+            PumpUntil(() => !window.IsRefreshing);
+            Assert.Equal(0, filter.SelectedIndex);
+            Assert.Empty(list.Items);
+            query.Clear(); PumpUntil(() => !window.IsRefreshing);
+            Assert.Equal(5, list.Items.Count);
+            Assert.DoesNotContain(list.Items.Cast<ClipboardRecordView>(), view => view.Record.IsPinned);
+            filter.SelectedIndex = 1; PumpUntil(() => !window.IsRefreshing);
+            Assert.DoesNotContain(list.Items.Cast<ClipboardRecordView>(), view => view.Record.Id == text.Id);
+            filter.SelectedItem = pinnedTab; PumpUntil(() => !window.IsRefreshing);
+            Assert.Single(list.Items); Assert.Equal(text.Id, window.SelectedRecord!.Id);
+            query.Text = "not found"; PumpUntil(() => !window.IsRefreshing);
+            Assert.Empty(list.Items);
+            query.Text = "第二行"; PumpUntil(() => !window.IsRefreshing);
+            Assert.Single(list.Items); Assert.Equal(text.Id, window.SelectedRecord!.Id);
             window.UpdateLayout();
             var pinControl = Visuals<Button>(list).First(b => Equals(b.Tag, "pin"));
             pinControl.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
                 System.Windows.PresentationSource.FromVisual(window), 0, System.Windows.Input.Key.Enter)
                 { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
             Assert.Empty(copied); Assert.True(window.IsVisible);
+            pin = window.TogglePinAsync(); PumpUntil(() => pin.IsCompleted && !window.IsRefreshing);
+            pin.GetAwaiter().GetResult();
+            Assert.Same(pinnedTab, filter.SelectedItem); Assert.Empty(list.Items);
+            filter.SelectedIndex = 0; PumpUntil(() => !window.IsRefreshing);
+            Assert.Single(list.Items); Assert.Equal(text.Id, window.SelectedRecord!.Id);
+            pin = window.TogglePinAsync(); PumpUntil(() => pin.IsCompleted && !window.IsRefreshing);
+            pin.GetAwaiter().GetResult();
+            query.Clear(); PumpUntil(() => !window.IsRefreshing);
             var selectedBeforeNavigation = list.SelectedIndex;
             query.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
                 System.Windows.PresentationSource.FromVisual(window), 0, System.Windows.Input.Key.Down)
@@ -294,8 +316,10 @@ public sealed partial class ScreenTranslateShellTests
             Render(window, "clipboard-popup-default", 560, 700);
             window.Width = 460; window.Height = 400; window.UpdateLayout();
             AssertInside(window, query); AssertInside(window, list); AssertInside(window, (Button)window.FindName("WindowPinButton"));
+            Assert.Equal(0, Visuals<ScrollViewer>(filter).First().ScrollableWidth);
             Render(window, "clipboard-popup-minimum", 460, 400);
             window.Width = 560; window.Height = 700; window.UpdateLayout();
+            filter.SelectedItem = pinnedTab;
             query.Text = "第二行"; PumpUntil(() => !window.IsRefreshing);
             window.SetWindowPinned(true); Assert.True(window.Topmost);
             var copy = window.CopySelectedAsync(); PumpUntil(() => copy.IsCompleted); copy.GetAwaiter().GetResult();
