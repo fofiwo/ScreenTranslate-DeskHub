@@ -120,8 +120,8 @@
     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="剪贴板分类">
     <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
-     <Setter Property="MinWidth" Value="44"/><Setter Property="MinHeight" Value="36"/>
-     <Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,3,3,3"/><Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
+     <Setter Property="MinWidth" Value="40"/><Setter Property="MinHeight" Value="36"/>
+     <Setter Property="Padding" Value="6,5"/><Setter Property="Margin" Value="0,3,2,3"/><Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Tab" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="{DynamicResource AppListHoverBg}"/></Trigger>
@@ -130,6 +130,7 @@
     </Style></ListBox.ItemContainerStyle>
     <ListBoxItem Content="全部"/><ListBoxItem Content="文本"/><ListBoxItem Content="图片"/><ListBoxItem Content="链接"/><ListBoxItem Content="文件"/><ListBoxItem Content="代码"/><ListBoxItem Content="富文本"/>
     <ListBoxItem x:Name="SyncTab" Content="设备与同步"/>
+    <ListBoxItem x:Name="PinnedTab" Content="置顶"/>
    </ListBox>
    <TextBlock x:Name="StatusText" Grid.Row="3" Margin="4,0,4,6" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AppTextSecondary}" AutomationProperties.LiveSetting="Polite"/>
     <Grid x:Name="SyncPanel" Grid.Row="4" Visibility="Collapsed" Background="Transparent" Margin="4,4,4,0">
