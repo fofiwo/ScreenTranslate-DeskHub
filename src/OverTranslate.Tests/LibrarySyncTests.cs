@@ -93,6 +93,128 @@ public sealed class LibrarySyncTests : IDisposable
     }
 
     [Fact]
+    public void PromptPinAndUnpinSyncAcrossDevices()
+    {
+        var a = Store("a"); var b = Store("b");
+        var prompt = a.SavePrompt(new() { Content = "pin fixture" }); Exchange(a, b);
+        var revision = a.ExportSync().Items.Single().Version.Revision;
+
+        a.SetPromptPinned(prompt.Id, true);
+        var stale = a.ExportSync();
+        Exchange(a, b);
+        Assert.Contains(prompt.Id, Store("b").Read().PinnedPromptIds);
+
+        Store("b").SetPromptPinned(prompt.Id, false);
+        Exchange(a, b);
+        Assert.False(a.MergeSync(stale));
+        Assert.DoesNotContain(prompt.Id, Store("a").Read().PinnedPromptIds);
+        Assert.Equal(revision, Assert.Single(a.ExportSync().Items).Version.Revision);
+    }
+
+    [Fact]
+    public void LegacyPinsPropagateAndOldPeersCannotUndoAnUnpin()
+    {
+        var a = Store("a"); var b = Store("b"); var c = Store("c");
+        var prompt = a.SavePrompt(new() { Content = "legacy pin" }); Exchange(a, b); Exchange(a, c);
+        a.Update(s => s.PinnedPromptIds.Add(prompt.Id)); // 旧版只保存 ID，已有同步版本不含图钉。
+        Exchange(Store("a"), b);
+        Assert.Contains(prompt.Id, b.Read().PinnedPromptIds);
+
+        b.SetPromptPinned(prompt.Id, false);
+        var edited = c.Read().Prompts.Single();
+        edited.Content = "old peer edit";
+        c.SavePrompt(edited, c.Read().Prompts.Single());
+        var oldPeer = c.ExportSync();
+        Assert.Null(Assert.Single(oldPeer.Items).Version.Pin);
+        Assert.True(b.MergeSync(oldPeer));
+        Assert.DoesNotContain(prompt.Id, b.Read().PinnedPromptIds);
+        Exchange(b, a);
+        Assert.Empty(a.Read().PinnedPromptIds);
+        Assert.Equal("old peer edit", Assert.Single(a.Read().Prompts).Content);
+        Assert.False(Assert.Single(a.ExportSync().Items).Version.Pin!.Pinned);
+    }
+
+    [Fact]
+    public void ConcurrentPinAndContentEditMergeWithoutAConflictCopy()
+    {
+        var a = Store("a"); var b = Store("b");
+        var prompt = a.SavePrompt(new() { Content = "pin and edit fixture" }); Exchange(a, b);
+        a.SetPromptPinned(prompt.Id, true);
+        var expected = b.Read().Prompts.Single();
+        b.SavePrompt(new() { Id = prompt.Id, Content = "offline edit" }, expected);
+        Exchange(b, a);
+        Assert.All(new[] { a, b }, store =>
+        {
+            Assert.Equal("offline edit", Assert.Single(store.Read().Prompts).Content);
+            Assert.Contains(prompt.Id, store.Read().PinnedPromptIds);
+        });
+    }
+
+    [Fact]
+    public void ConcurrentDeleteAndPinCannotRestoreTheDeletedPrompt()
+    {
+        var a = Store("a"); var b = Store("b");
+        var prompt = a.SavePrompt(new() { Content = "pin and delete fixture" }); Exchange(a, b);
+        a.Update(s => s.RemovePrompt(prompt.Id));
+        b.SetPromptPinned(prompt.Id, true);
+        var stale = b.ExportSync();
+        Exchange(a, b);
+        Assert.False(a.MergeSync(stale));
+        Assert.All(new[] { a, b }, store =>
+        {
+            Assert.Empty(store.Read().Prompts);
+            Assert.Empty(store.Read().PinnedPromptIds);
+        });
+    }
+
+    [Fact]
+    public void AContentConflictCopyDoesNotInheritTheOriginalPin()
+    {
+        var a = Store("a"); var b = Store("b");
+        var prompt = a.SavePrompt(new() { Content = "original" }); Exchange(a, b);
+        a.SetPromptPinned(prompt.Id, true);
+        a.SavePrompt(new() { Id = prompt.Id, Content = "edit A" });
+        b.SavePrompt(new() { Id = prompt.Id, Content = "edit B" });
+        Exchange(a, b);
+        Assert.All(new[] { a, b }, store =>
+        {
+            var state = store.Read();
+            Assert.Equal(2, state.Prompts.Count);
+            Assert.Equal(prompt.Id, Assert.Single(state.PinnedPromptIds));
+        });
+    }
+
+    [Fact]
+    public void CancellationWinsEqualPinVersionsRegardlessOfArrivalOrder()
+    {
+        var a = Store("a"); var b = Store("b");
+        var prompt = a.SavePrompt(new() { Content = "pin order" }); Exchange(a, b);
+        a.SetPromptPinned(prompt.Id, true);
+        var pinned = a.ExportSync();
+        var unpinned = a.ExportSync();
+        unpinned.Items[0].Version.Pin = pinned.Items[0].Version.Pin! with { Pinned = false };
+        a.MergeSync(unpinned);
+        b.MergeSync(unpinned);
+        b.MergeSync(pinned);
+        Assert.Empty(a.Read().PinnedPromptIds);
+        Assert.Empty(b.Read().PinnedPromptIds);
+        Assert.Equal(JsonSerializer.Serialize(a.ExportSync()), JsonSerializer.Serialize(b.ExportSync()));
+    }
+
+    [Fact]
+    public void InvalidPinRejectsTheWholeSnapshot()
+    {
+        var a = Store("a"); var b = Store("b");
+        a.SavePrompt(new() { Id = "a", Content = "fixture A" });
+        a.SavePrompt(new() { Id = "b", Content = "fixture B" });
+        var incoming = a.ExportSync();
+        incoming.Items[1].Version.Pin = new(0, true);
+        Assert.Throws<InvalidDataException>(() => b.MergeSync(incoming));
+        Assert.Empty(b.Read().Prompts);
+        Assert.Empty(b.Read().PinnedPromptIds);
+    }
+
+    [Fact]
     public void OfflineCopiesAccumulateAcrossDevicesAndReplayDoesNotCountTwice()
     {
         var a = Store("a"); var b = Store("b"); var c = Store("c");
@@ -398,6 +520,7 @@ public sealed class LibrarySyncTests : IDisposable
             var device = devices[random.Next(devices.Length)];
             if (i % 7 == 0) device.Update(s => s.Prompts.RemoveAll(p => p.Id == "shared"));
             else device.SavePrompt(new() { Id = "shared", Content = "synthetic-edit-" + i });
+            if (i % 7 != 0 && i % 2 == 0) device.SetPromptPinned("shared", i % 4 == 0);
             delayed.Add(device.ExportSync());
             for (var delivery = 0; delivery < 2; delivery++)
                 devices[random.Next(devices.Length)].MergeSync(delayed[random.Next(delayed.Count)]);

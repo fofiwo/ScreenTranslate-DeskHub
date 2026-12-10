@@ -237,6 +237,13 @@ public sealed partial class ScreenTranslateShellTests
             ClickPin(window, list, pinned.Id, "取消置顶");
             Assert.Equal(popular.Id, FirstPrompt(list).Id);
             Assert.DoesNotContain(pinned.Id, new LibraryStore(path).Read().PinnedPromptIds);
+
+            var peer = new LibraryStore(System.IO.Path.Combine(directory, "pin-peer", "library.json"));
+            peer.MergeSync(store.ExportSync());
+            peer.SetPromptPinned(pinned.Id, true);
+            Assert.True(store.MergeSync(peer.ExportSync()));
+            LibrarySyncNotifications.NotifyChanged();
+            PumpUntil(() => FirstPrompt(list).Id == pinned.Id && FirstPrompt(list).IsPinned);
             Assert.Equal(0, copies);
         }
         finally { window.CloseForTests(); }
