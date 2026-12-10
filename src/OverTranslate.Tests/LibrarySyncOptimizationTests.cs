@@ -146,7 +146,7 @@ public sealed class LibrarySyncOptimizationTests : IDisposable
     }
 
     [Fact]
-    public async Task CopyCountsPropagateOverTheLiveLibraryChannelAfterInitialSync()
+    public async Task CopyCountsAndPinsPropagateOverTheLiveLibraryChannelAfterInitialSync()
     {
         var a = new LibraryStore(Path.Combine(_root, "count-a.json"));
         var b = new LibraryStore(Path.Combine(_root, "count-b.json"));
@@ -164,6 +164,10 @@ public sealed class LibrarySyncOptimizationTests : IDisposable
         while (b.Read().Prompts.Single().CopyCount != 1) await Task.Delay(15, timeout.Token);
         b.RememberCopiedPrompt(prompt.Id);
         while (a.Read().Prompts.Single().CopyCount != 2) await Task.Delay(15, timeout.Token);
+        a.SetPromptPinned(prompt.Id, true);
+        while (!b.Read().PinnedPromptIds.Contains(prompt.Id)) await Task.Delay(15, timeout.Token);
+        b.SetPromptPinned(prompt.Id, false);
+        while (a.Read().PinnedPromptIds.Contains(prompt.Id)) await Task.Delay(15, timeout.Token);
         Assert.Single(a.Read().Prompts); Assert.Single(b.Read().Prompts);
     }
 

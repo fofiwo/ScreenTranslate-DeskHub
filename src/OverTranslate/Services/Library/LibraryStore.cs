@@ -236,6 +236,13 @@ internal sealed partial class LibraryStore
     {
         if (s.Prompts.All(p => p.Id != id))
             throw new InvalidOperationException("提示词已删除，请刷新列表。");
+        if (s.PinnedPromptIds.Contains(id) == pinned) return;
+        var syncId = "p:" + id;
+        if (s.Sync?.Versions.TryGetValue(syncId, out var version) == true)
+        {
+            var pin = LibrarySyncMerge.GetPin(s, syncId, version);
+            version.Pin = new(checked((pin?.Counter ?? 0) + 1), pinned);
+        }
         if (pinned) s.PinnedPromptIds.Add(id);
         else s.PinnedPromptIds.Remove(id);
     }, track: false);

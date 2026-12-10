@@ -2,6 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OverTranslate.Services.Library;
 
@@ -19,9 +20,15 @@ internal sealed class LibrarySyncVersion
     public string Revision { get; set; } = Guid.NewGuid().ToString("N");
     public Dictionary<string, long> Clock { get; set; } = new(StringComparer.Ordinal);
     public bool Deleted { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LibrarySyncPin? Pin { get; set; }
     // 持久化的分支只含本机 DPAPI 密文；不可直接作为传输 Version 序列化。
     public List<LibrarySyncItem> Branches { get; set; } = [];
 }
+
+internal sealed record LibrarySyncPin(
+    [property: JsonRequired] long Counter,
+    [property: JsonRequired] bool Pinned);
 
 internal sealed class LibrarySyncItem
 {
@@ -44,6 +51,8 @@ internal sealed class LibrarySyncSnapshot
 
 internal static class LibrarySyncMerge
 {
+    private static readonly LibrarySyncPin LegacyPin = new(1, true);
+
     internal static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
 
     internal static Dictionary<string, string> LocalRecords(LibraryState state)
@@ -74,6 +83,7 @@ internal static class LibrarySyncMerge
             || meta.Versions.Count > 10000 || meta.Versions.Any(pair => pair.Key.Length is < 3 or > 180
                 || !(pair.Key.StartsWith("p:", StringComparison.Ordinal) || pair.Key.StartsWith("c:", StringComparison.Ordinal))
                 || pair.Value is null || !Guid.TryParseExact(pair.Value.Revision, "N", out _)
+                || !ValidPin(pair.Key, pair.Value.Pin)
                 || pair.Value.Branches is null || pair.Value.Branches.Count > 128
                 || pair.Value.Clock is null || pair.Value.Clock.Count is < 1 or > 128
                 || pair.Value.Clock.Any(v => !Guid.TryParseExact(v.Key, "N", out _) || v.Value is < 1 or > long.MaxValue - 1)))
@@ -81,12 +91,15 @@ internal static class LibrarySyncMerge
         var ids = state.Prompts.Select(p => "p:" + p.Id).Concat(state.Connections.Select(c => "c:" + c.Id)).ToHashSet(StringComparer.Ordinal);
         if (meta.Versions.Any(v => v.Value.Deleted == ids.Contains(v.Key)))
             throw new InvalidDataException("同步版本记录与资料不一致，未覆盖资料文件。请保留原文件并检查版本。");
+        if (meta.Versions.Any(v => !v.Value.Deleted && v.Value.Pin is { } pin
+            && pin.Pinned != state.PinnedPromptIds.Contains(v.Key[2..])))
+            throw new InvalidDataException("提示词置顶与同步记录不一致，未覆盖资料文件。");
         foreach (var pair in meta.Versions)
             foreach (var branch in pair.Value.Branches)
             {
                 if (branch is null || branch.Id != pair.Key || branch.ApiKey != "" || branch.Alternatives is null
                     || branch.Alternatives.Count != 0 || branch.Version is null || branch.Version.Branches is null
-                    || branch.Version.Branches.Count != 0 || branch.Version.Clock is null
+                    || branch.Version.Branches.Count != 0 || branch.Version.Pin is not null || branch.Version.Clock is null
                     || !Guid.TryParseExact(branch.Version.Revision, "N", out _)
                     || branch.Version.Clock.Count is < 1 or > 128
                     || branch.Version.Clock.Any(v => !Guid.TryParseExact(v.Key, "N", out _) || v.Value is < 1 or > long.MaxValue - 1)
@@ -126,6 +139,22 @@ internal static class LibrarySyncMerge
         && counts.All(v => Guid.TryParseExact(v.Key, "N", out _) && v.Value >= 0)
         && counts.Values.Aggregate(0m, (sum, count) => sum + count) <= long.MaxValue;
 
+    private static bool ValidPin(string id, LibrarySyncPin? pin) => pin is null
+        || id.StartsWith("p:", StringComparison.Ordinal) && pin.Counter is > 0 and < long.MaxValue;
+
+    internal static LibrarySyncPin? GetPin(LibraryState state, string id, LibrarySyncVersion version) =>
+        version.Pin ?? (!version.Deleted && id.StartsWith("p:", StringComparison.Ordinal)
+            && state.PinnedPromptIds.Contains(id[2..]) ? LegacyPin : null);
+
+    // 图钉使用独立逻辑版本，正文更改、旧版省略字段和重放都不会覆盖较新的置顶操作。
+    private static LibrarySyncPin? MergePin(LibrarySyncPin? local, LibrarySyncPin? remote)
+    {
+        if (local is null) return remote;
+        if (remote is null || local.Counter > remote.Counter) return local;
+        if (local.Counter < remote.Counter) return remote;
+        return local.Pinned ? remote : local;
+    }
+
     public static void Track(LibraryState before, LibraryState after)
     {
         EnsureDevice(after);
@@ -138,7 +167,15 @@ internal static class LibrarySyncMerge
             version = Copy(version);
             version.Branches = [];
             version.Clock[meta.DeviceId] = checked(version.Clock.GetValueOrDefault(meta.DeviceId) + 1);
-            version.Revision = Guid.NewGuid().ToString("N"); version.Deleted = !current.ContainsKey(id);
+            var wasDeleted = version.Deleted;
+            var deleted = !current.ContainsKey(id);
+            var pin = deleted || wasDeleted ? GetPin(before, id, version) : null;
+            version.Revision = Guid.NewGuid().ToString("N"); version.Deleted = deleted;
+            if (id.StartsWith("p:", StringComparison.Ordinal) && (deleted || wasDeleted))
+            {
+                after.PinnedPromptIds.Remove(id[2..]);
+                if (pin is { Pinned: true }) version.Pin = pin with { Pinned = false };
+            }
             meta.Versions[id] = version;
         }
     }
@@ -148,6 +185,7 @@ internal static class LibrarySyncMerge
     {
         var item = new LibrarySyncItem { Id = id, Version = Copy(version), Alternatives = version.Branches.Select(WireBranch).ToList() };
         item.Version.Branches = [];
+        item.Version.Pin = GetPin(state, id, version);
         item.Version.Clock = item.Version.Clock.OrderBy(v => v.Key, StringComparer.Ordinal).ToDictionary(v => v.Key, v => v.Value);
         if (version.Deleted) return item;
         if (id.StartsWith("p:", StringComparison.Ordinal))
@@ -186,9 +224,9 @@ internal static class LibrarySyncMerge
         return stored;
     }
 
-    internal static string VersionStamp(LibrarySyncVersion version) => JsonSerializer.Serialize(new
+    internal static string VersionStamp(LibrarySyncVersion version, LibrarySyncPin? pin = null) => JsonSerializer.Serialize(new
     {
-        version.Revision, version.Deleted,
+        version.Revision, version.Deleted, Pin = pin,
         Clock = version.Clock.OrderBy(v => v.Key, StringComparer.Ordinal),
         Branches = version.Branches.OrderBy(b => b.Version.Revision, StringComparer.Ordinal).Select(b => VersionStamp(b.Version))
     });
@@ -214,7 +252,7 @@ internal static class LibrarySyncMerge
             if (item is null || item.Id is null || item.Id.Length is < 3 or > 180 || !ids.Add(item.Id)
                 || !(item.Id.StartsWith("p:", StringComparison.Ordinal) || item.Id.StartsWith("c:", StringComparison.Ordinal))
                 || item.Version is null || !Guid.TryParseExact(item.Version.Revision, "N", out _)
-                || item.Version.Branches is null || item.Version.Branches.Count != 0
+                || item.Version.Branches is null || item.Version.Branches.Count != 0 || !ValidPin(item.Id, item.Version.Pin)
                 || item.Version.Clock is null || item.Version.Clock.Count is < 1 or > 128
                 || item.Version.Clock.Any(v => !Guid.TryParseExact(v.Key, "N", out _) || v.Value is < 1 or > long.MaxValue - 1)
                 || item.ApiKey is null || item.ApiKey.Length > 16384 || item.Alternatives is null || item.Alternatives.Count > 128)
@@ -226,7 +264,7 @@ internal static class LibrarySyncMerge
                     if (branch is null || branch.Id != item.Id || branch.Alternatives is null || branch.Alternatives.Count != 0)
                         throw new InvalidDataException("同步并发分支格式无效。");
                     Validate(new() { Items = [branch] });
-                    if (!Dominates(item.Version.Clock, branch.Version.Clock))
+                    if (branch.Version.Pin is not null || !Dominates(item.Version.Clock, branch.Version.Clock))
                         throw new InvalidDataException("同步并发分支版本无效。");
                 }
                 if (item.Alternatives.Select(b => b.Version.Revision).Distinct().Count() != item.Alternatives.Count
@@ -284,6 +322,7 @@ internal static class LibrarySyncMerge
                     if (group.Any(h => !SameContent(first, h) || !EqualClock(first.Version.Clock, h.Version.Clock)))
                         throw new InvalidDataException("同一同步版本携带不同内容或因果记录，未合并。");
                     var head = Copy(first);
+                    head.Version.Pin = null;
                     if (head.Prompt is { } p) p.CopyCounts = [];
                     return head;
                 }).ToList();
@@ -303,6 +342,7 @@ internal static class LibrarySyncMerge
             var retainBranches = heads.Count > 1 || !EqualClock(winner.Version.Clock, joined);
             winner.Alternatives = retainBranches ? heads : [];
             winner.Version.Clock = joined;
+            winner.Version.Pin = MergePin(local?.Version.Pin, remote.Version.Pin);
             if (winner.Prompt is { } prompt)
                 prompt.CopyCounts = Join(local?.Prompt?.CopyCounts ?? [], remote.Prompt?.CopyCounts ?? []);
             if (local is null || Canonical(local) != Canonical(winner))
@@ -349,6 +389,8 @@ internal static class LibrarySyncMerge
                 var prompt = Copy(item.Prompt!);
                 prompt.CopyCount = prompt.CopyCounts.Values.Aggregate(0L, (sum, count) => checked(sum + count));
                 if (index < 0) state.Prompts.Insert(0, prompt); else state.Prompts[index] = prompt;
+                if (item.Version.Pin is { Pinned: true }) state.PinnedPromptIds.Add(id);
+                else state.PinnedPromptIds.Remove(id);
             }
         }
         else
@@ -421,7 +463,8 @@ internal sealed partial class LibraryStore
                 _syncState = null;
                 var current = LoadSyncState();
                 var prompts = current.Prompts.ToDictionary(p => "p:" + p.Id, StringComparer.Ordinal);
-                _syncVersions = current.Sync!.Versions.ToDictionary(v => v.Key, v => LibrarySyncMerge.VersionStamp(v.Value)
+                _syncVersions = current.Sync!.Versions.ToDictionary(v => v.Key,
+                    v => LibrarySyncMerge.VersionStamp(v.Value, LibrarySyncMerge.GetPin(current, v.Key, v.Value))
                     + (prompts.TryGetValue(v.Key, out var prompt) ? JsonSerializer.Serialize(LibrarySyncMerge.PromptCounts(prompt, current.Sync.DeviceId)) : ""), StringComparer.Ordinal);
                 _syncState = current; _syncFileStamp = stamp;
                 _syncReadAt = System.Diagnostics.Stopwatch.GetTimestamp();
