@@ -1164,7 +1164,8 @@ public sealed partial class ScreenTranslateShellTests
             Assert.DoesNotContain("已复制", ((TextBlock)window.FindName("Status")).Text);
             Assert.False(window.IsVisible);
             window.Show(); window.UpdateLayout();
-            var rowCopy = Visuals<System.Windows.Controls.Button>((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(2)).Single();
+            var rowCopy = Visuals<System.Windows.Controls.Button>((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(2))
+                .Single(b => b.Tag is LibraryPrompt);
             var copiedBeforeButton = copied.Count;
             list.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent, Source = rowCopy });
             PumpUntil(() => !window.IsCopyPending);
@@ -1200,7 +1201,9 @@ public sealed partial class ScreenTranslateShellTests
             list.ScrollIntoView(list.Items[31]);
             window.UpdateLayout();
             var visibleRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(31));
-            AssertInside(visibleRow, Visuals<System.Windows.Controls.Button>(visibleRow).Single());
+            var actions = Visuals<System.Windows.Controls.Button>(visibleRow).ToList();
+            Assert.Equal(2, actions.Count);
+            foreach (var action in actions) AssertInside(visibleRow, action);
             AssertInside(visibleRow, Visuals<TextBlock>(visibleRow).Single(t => t.Text.StartsWith("已复制 ")));
 
             tabs.SelectedIndex = 1;

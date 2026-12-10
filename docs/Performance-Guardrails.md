@@ -85,6 +85,8 @@
 
 提示词编辑期间，后台分类只更新备注时，保存合并最新备注，并继续检测正文、标题、描述、标签和分类字段冲突。`SCREEN_TRANSLATE_SAVE_FEEDBACK_ONLY=1` 使用受控分类失败复现这一并发路径。
 
+提示词置顶按设备保存。列表在分批追加前先筛选，再按置顶状态和复制次数排序；可见列表按复制次数重排时也保留置顶优先。置顶写入复用后台保存、文件互斥和原子替换，按提示词 ID 更新本机状态。已有提示词的同步版本由资料内容决定。`SCREEN_TRANSLATE_PROMPT_CATEGORIES_ONLY=1` 覆盖图钉操作、搜索、重开和置顶排序。
+
 保留约束：UI 快照不参与覆盖整库写入。继续使用 `LibraryStore` 写前重读、互斥锁、原子替换、字段保护和冲突检查；“已复制但次数保存失败”须单独报告，自动收起后发生的失败在下次打开时显示，不抢回焦点。正文筛选和 UI 绑定仍有规模成本，30 条追加不是磁盘分页。
 
 实现：[LibraryWindow](../src/OverTranslate/Views/Library/LibraryWindow.xaml.cs)、[LibraryClipboard](../src/OverTranslate/Services/Library/LibraryClipboard.cs)、[LibraryStore](../src/OverTranslate/Services/Library/LibraryStore.cs)、[ShellWindow](../src/OverTranslate/Views/Shell/ShellWindow.xaml.cs)。回归：`LibraryFilterPerformanceTests`、[FrontendPerformanceRegression](../src/ScreenTranslate.UiTests/FrontendPerformanceRegression.cs)、[RefreshPerformanceRegression](../src/ScreenTranslate.UiTests/RefreshPerformanceRegression.cs)、资料库 UI 专项。

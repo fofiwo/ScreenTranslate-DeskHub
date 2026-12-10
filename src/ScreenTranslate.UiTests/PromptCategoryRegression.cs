@@ -40,6 +40,7 @@ public sealed partial class ScreenTranslateShellTests
 
     private static void VerifyPromptCategories(string directory)
     {
+        VerifyPromptPinning(directory);
         var store = new LibraryStore(System.IO.Path.Combine(directory, "categories", "library.json"));
         store.Update(s => { s.Ai.Model = "fixture"; s.Ai.Endpoint = "http://localhost/v1"; });
         var review = store.SavePrompt(new() { Title = "代码回归审查", Description = "检查实现正确性", Content = "审查代码", Category = "代码审查", CategoryDescription = "检查实现正确性与回归", Tags = ["回归验证"] });
@@ -186,6 +187,78 @@ public sealed partial class ScreenTranslateShellTests
         finally { window.CloseForTests(); }
         VerifyPromptTagLayoutAndHover(directory);
         VerifyPromptHoverPlacement(directory);
+    }
+
+    private static void VerifyPromptPinning(string directory)
+    {
+        var path = System.IO.Path.Combine(directory, "pinned-prompts", "library.json");
+        var store = new LibraryStore(path);
+        var popular = store.SavePrompt(new() { Title = "common popular", Content = "first", Tags = ["selected"] });
+        var pinned = store.SavePrompt(new() { Title = "common pinned", Content = "second", Tags = ["selected"] });
+        var other = store.SavePrompt(new() { Title = "other", Content = "third" });
+        store.Update(s => s.Prompts.InsertRange(0, Enumerable.Range(0, 35).Select(i =>
+            new LibraryPrompt { Title = $"extra {i}", Content = "extra" })));
+        store.RememberCopiedPrompt(popular.Id);
+        var syncedRevision = store.ExportSync().Items.Single(i => i.Id == $"p:{pinned.Id}").Version.Revision;
+        var copies = 0;
+        var window = CreateWindow(store);
+        try
+        {
+            window.Show();
+            var list = (ListBox)window.FindName("PromptList");
+            var search = (System.Windows.Controls.TextBox)window.FindName("PromptSearch");
+            Assert.Equal(popular.Id, FirstPrompt(list).Id);
+            Assert.DoesNotContain(list.Items.Cast<LibraryPrompt>(), p => p.Id == other.Id);
+
+            search.Text = "other";
+            ClickPin(window, list, other.Id, "置顶提示词");
+            search.Text = "common";
+            ClickPin(window, list, pinned.Id, "置顶提示词");
+            Assert.Equal([pinned.Id, popular.Id], list.Items.Cast<LibraryPrompt>().Select(p => p.Id));
+            Assert.Equal([pinned.Id, popular.Id], LibraryStore.FilterPrompts(store.Read(), "", ["selected"]).Select(p => p.Id));
+            search.Clear();
+            Assert.Equal([other.Id, pinned.Id, popular.Id], list.Items.Cast<LibraryPrompt>().Take(3).Select(p => p.Id));
+            search.Text = "common";
+            window.Hide();
+            window.Show();
+            Assert.Equal(pinned.Id, FirstPrompt(list).Id);
+            Assert.Equal(syncedRevision, store.ExportSync().Items.Single(i => i.Id == $"p:{pinned.Id}").Version.Revision);
+        }
+        finally { window.CloseForTests(); }
+
+        window = CreateWindow(new LibraryStore(path));
+        try
+        {
+            window.Show();
+            var list = (ListBox)window.FindName("PromptList");
+            var search = (System.Windows.Controls.TextBox)window.FindName("PromptSearch");
+            search.Text = "common";
+            Assert.Equal(pinned.Id, FirstPrompt(list).Id);
+            ClickPin(window, list, pinned.Id, "取消置顶");
+            Assert.Equal(popular.Id, FirstPrompt(list).Id);
+            Assert.DoesNotContain(pinned.Id, new LibraryStore(path).Read().PinnedPromptIds);
+            Assert.Equal(0, copies);
+        }
+        finally { window.CloseForTests(); }
+
+        LibraryWindow CreateWindow(LibraryStore source) => new(source, copy: _ => copies++)
+            { Left = -10000, Top = -10000, ShowActivated = false };
+        static LibraryPrompt FirstPrompt(ListBox list) => (LibraryPrompt)list.Items[0];
+        static void ClickPin(LibraryWindow window, ListBox list, string id, string action)
+        {
+            var prompt = list.Items.Cast<LibraryPrompt>().Single(p => p.Id == id);
+            list.ScrollIntoView(prompt);
+            window.UpdateLayout();
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(prompt);
+            var button = Assert.Single(Visuals<Button>(row), b =>
+                System.Windows.Automation.AutomationProperties.GetAutomationId(b) == "PromptPin");
+            Assert.StartsWith(action, System.Windows.Automation.AutomationProperties.GetName(button));
+            list.RaiseEvent(new MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, MouseButton.Left)
+                { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent, Source = button });
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(() => !(bool)Field(window, "_changingData")!);
+            Assert.True(window.IsVisible);
+        }
     }
 
     private static void VerifyPromptHoverPlacement(string directory)

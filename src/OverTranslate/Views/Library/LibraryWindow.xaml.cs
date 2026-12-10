@@ -322,7 +322,8 @@ public partial class LibraryWindow : Window
     {
         if (_savingEditor || IsCopyPending || System.Windows.Input.Mouse.LeftButton == MouseButtonState.Pressed) return;
         _rankTimer.Stop();
-        var ordered = _promptItems.OrderByDescending(p => p.CopyCount)
+        var ordered = _promptItems.OrderByDescending(p => p.IsPinned)
+            .ThenByDescending(p => p.CopyCount)
             .ThenBy(p => _promptOrder.GetValueOrDefault(p.Id, int.MaxValue)).ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
@@ -428,6 +429,7 @@ public partial class LibraryWindow : Window
     // 只比较列表与详情消费的字段；不为检测变化再次序列化整份正文及同步元数据。
     private static bool SameVisibleRows(LibraryState a, LibraryState b) =>
         a.Prompts.Count == b.Prompts.Count && a.Connections.Count == b.Connections.Count
+        && a.PinnedPromptIds.SetEquals(b.PinnedPromptIds)
         && a.Prompts.Zip(b.Prompts).All(p => p.First.Id == p.Second.Id && p.First.Title == p.Second.Title
             && p.First.Description == p.Second.Description && p.First.Content == p.Second.Content
             && p.First.CopyCount == p.Second.CopyCount && p.First.CreatedAt == p.Second.CreatedAt
@@ -486,7 +488,12 @@ public partial class LibraryWindow : Window
             var filtered = LibraryStore.FilterPrompts(state, PromptSearch.Text, _selectedTags, _activeCategory).ToList();
             if (!_appendPrompts) { HidePromptHover(); _promptItems.Clear(); }
             var known = _promptItems.Select(p => p.Id).ToHashSet();
-            foreach (var p in filtered.Take(_visiblePrompts)) if (known.Add(p.Id)) _promptItems.Add(p);
+            foreach (var p in filtered.Take(_visiblePrompts))
+            {
+                if (!known.Add(p.Id)) continue;
+                p.IsPinned = state.PinnedPromptIds.Contains(p.Id);
+                _promptItems.Add(p);
+            }
             PromptList.SelectedItem = _promptItems.FirstOrDefault(p => p.Id == promptId) ?? _promptItems.FirstOrDefault();
             PromptCount.Text = $"显示 {filtered.Count} / {_tagCategoryPromptCount} 条提示词";
             SearchAllPrompts.Visibility = filtered.Count == 0 && _activeCategory is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -599,6 +606,17 @@ public partial class LibraryWindow : Window
 
     private void CopyPrompt_Click(object sender, RoutedEventArgs e)
     { if (((Button)sender).Tag is LibraryPrompt p) CopyPrompt(p, (Button)sender); }
+
+    private async void PinPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        if (((Button)sender).DataContext is not LibraryPrompt prompt) return;
+        var pinned = !prompt.IsPinned;
+        if (!await ChangeDataAsync(() => _store.SetPromptPinned(prompt.Id, pinned))) return;
+        Notice(pinned ? "提示词已置顶。" : "提示词已取消置顶。");
+        if (pinned && IsVisible && Tabs.SelectedIndex == 0
+            && _promptItems.FirstOrDefault(p => p.Id == prompt.Id) is { } current)
+            PromptList.ScrollIntoView(current);
+    }
 
     private void PromptList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -739,7 +757,7 @@ public partial class LibraryWindow : Window
     private async void DeletePrompt_Click(object sender, RoutedEventArgs e)
     {
         if (((Button)sender).Tag is not LibraryPrompt p || AppMessageWindow.ShowMessage(this, "删除这条提示词？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        if (await ChangeDataAsync(() => _store.Update(s => s.Prompts.RemoveAll(x => x.Id == p.Id)))) Notice("提示词已删除。");
+        if (await ChangeDataAsync(() => _store.Update(s => s.RemovePrompt(p.Id)))) Notice("提示词已删除。");
     }
 
     private async void Summarize_Click(object sender, RoutedEventArgs e)
