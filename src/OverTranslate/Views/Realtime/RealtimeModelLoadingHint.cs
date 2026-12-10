@@ -73,8 +73,9 @@ internal sealed class RealtimeModelLoadingHint : IDisposable
     {
         if (_shown == shown) return;
         _shown = shown;
-        if (shown) _shownAt = Stopwatch.GetTimestamp();
         _show(shown);
+        // The minimum display time begins after the UI has applied the hint.
+        if (shown) _shownAt = Stopwatch.GetTimestamp();
     }
 
     /// <summary>Takes the hint down if it is up, and never puts it up again.</summary>
