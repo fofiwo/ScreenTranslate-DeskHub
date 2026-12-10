@@ -175,7 +175,12 @@ public sealed class RealtimeModelLoadingTests : IDisposable
     public async Task AQuickLoad_StaysUpForHalfASecond()
     {
         var shown = new Shown();
-        var hint = Hint(shown);
+        using var hint = new RealtimeModelLoadingHint(visible =>
+        {
+            // Model slow UI work before the hint is actually shown.
+            if (visible) Thread.Sleep(150);
+            shown.Add(visible);
+        }, action => action());
         var load = Load();
 
         hint.Wait(load.Task);
