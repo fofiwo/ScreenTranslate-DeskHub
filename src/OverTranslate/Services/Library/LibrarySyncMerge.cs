@@ -343,7 +343,7 @@ internal static class LibrarySyncMerge
         if (item.Id.StartsWith("p:", StringComparison.Ordinal))
         {
             var index = state.Prompts.FindIndex(p => p.Id == id);
-            if (item.Version.Deleted) state.Prompts.RemoveAll(p => p.Id == id);
+            if (item.Version.Deleted) state.RemovePrompt(id);
             else
             {
                 var prompt = Copy(item.Prompt!);

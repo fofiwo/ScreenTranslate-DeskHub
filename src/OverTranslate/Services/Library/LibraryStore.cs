@@ -17,6 +17,7 @@ internal sealed class LibraryPrompt : INotifyPropertyChanged
     public string Content { get; set; } = "";
     [JsonIgnore] public string ContentPreview => Content.ReplaceLineEndings(" ").Replace('\t', ' ');
     [JsonIgnore] public string ListSummary => string.IsNullOrWhiteSpace(Description) ? ContentPreview : Description;
+    [JsonIgnore] public bool IsPinned { get; set; }
     public long CopyCount
     {
         get => _copyCount;
@@ -83,11 +84,18 @@ internal sealed class LibraryState
 {
     public int SchemaVersion { get; set; } = 1;
     public List<LibraryPrompt> Prompts { get; set; } = [];
+    public HashSet<string> PinnedPromptIds { get; set; } = [];
     public List<LibraryConnection> Connections { get; set; } = [];
     public LibraryAiSettings Ai { get; set; } = new();
     public int SelectedTab { get; set; }
     public List<string> ImportedSources { get; set; } = [];
     public LibrarySyncMetadata? Sync { get; set; }
+
+    public void RemovePrompt(string id)
+    {
+        Prompts.RemoveAll(p => p.Id == id);
+        PinnedPromptIds.Remove(id);
+    }
 }
 
 internal sealed partial class LibraryStore
@@ -127,7 +135,7 @@ internal sealed partial class LibraryStore
         using var snapshot = stream;
         var state = JsonSerializer.Deserialize<LibraryState>(stream, Json)
             ?? throw new InvalidDataException("资料文件为空，未覆盖原文件。");
-        if (state.SchemaVersion != 1 || state.Prompts is null || state.Connections is null || state.Ai is null || state.ImportedSources is null
+        if (state.SchemaVersion != 1 || state.Prompts is null || state.PinnedPromptIds is null || state.Connections is null || state.Ai is null || state.ImportedSources is null
             || state.Prompts.Any(p => p is null || p.Id is null || p.Title is null || p.Content is null || p.Description is null || p.Tags is null || p.Tags.Any(t => t is null) || !PromptCategories.ValidFields(p))
             || state.Connections.Any(c => c is null || c.Id is null || c.Platform is null || c.ModelType is null || c.Endpoint is null || c.Model is null || c.LastCopiedModelId is null || c.ApiKeyProtected is null || c.Note is null || c.RemainingBalance is null || c.ModelIds is null || c.ModelIds.Any(id => id is null))
             || state.Ai.Endpoint is null || state.Ai.Model is null || state.Ai.ApiKeyProtected is null)
@@ -223,6 +231,14 @@ internal sealed partial class LibraryStore
         });
         return Clone(item);
     }
+
+    public void SetPromptPinned(string id, bool pinned) => UpdateCore(s =>
+    {
+        if (s.Prompts.All(p => p.Id != id))
+            throw new InvalidOperationException("提示词已删除，请刷新列表。");
+        if (pinned) s.PinnedPromptIds.Add(id);
+        else s.PinnedPromptIds.Remove(id);
+    }, track: false);
 
     public long RememberCopiedPrompt(string id)
     {
@@ -331,6 +347,7 @@ internal sealed partial class LibraryStore
         var search = query.Trim();
         return state.Prompts.Where(p => (category is null || p.Category == category) && (selected.Count == 0 || p.Tags.Any(selected.Contains)) &&
             (search.Length == 0 || string.Join(' ', new[] { p.Title, p.Description, p.Content }.Concat(p.Tags).Append(p.Category)).Contains(search, StringComparison.OrdinalIgnoreCase)))
-            .OrderByDescending(p => p.CopyCount);
+            .OrderByDescending(p => state.PinnedPromptIds.Contains(p.Id))
+            .ThenByDescending(p => p.CopyCount);
     }
 }

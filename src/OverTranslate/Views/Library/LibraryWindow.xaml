@@ -227,9 +227,28 @@
         </Border>
         <ListBox x:Name="PromptList" Grid.Row="1" SelectionChanged="PromptList_SelectionChanged" PreviewMouseLeftButtonUp="PromptList_PreviewMouseLeftButtonUp" PreviewKeyDown="PromptList_KeyDown" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.ScrollChanged="Prompts_ScrollChanged" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource PromptRow}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="提示词列表：悬停查看全文，单击复制，方向键查看详情，Enter 复制">
          <ListBox.ItemTemplate><DataTemplate>
-          <Grid Height="52" Margin="12,0,8,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid Height="52" Margin="12,0,8,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock Text="{Binding Title}" Style="{StaticResource LibraryListTitle}"/><TextBlock Style="{StaticResource LibraryListSummary}"><Run Text="{Binding CategoryLabel, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ListSummary, Mode=OneWay}"/></TextBlock></StackPanel>
-           <StackPanel Grid.Column="1" VerticalAlignment="Center">
+           <Button Grid.Column="1" Width="28" Height="28" Padding="0" Content="&#xE718;"
+                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Click="PinPrompt_Click"
+                   AutomationProperties.AutomationId="PromptPin">
+            <Button.Style>
+             <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+              <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
+              <Setter Property="ToolTip" Value="置顶提示词"/>
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title, StringFormat=置顶提示词：{0}}"/>
+              <Style.Triggers>
+               <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource AppAccent}"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
+                <Setter Property="ToolTip" Value="取消置顶"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding Title, StringFormat=取消置顶：{0}}"/>
+               </DataTrigger>
+              </Style.Triggers>
+             </Style>
+            </Button.Style>
+           </Button>
+           <StackPanel Grid.Column="2" VerticalAlignment="Center">
             <Button Content="复制" Style="{StaticResource QuietButton}" Foreground="{DynamicResource AppAccent}" Tag="{Binding}" Click="CopyPrompt_Click" AutomationProperties.Name="{Binding Title, StringFormat=复制完整提示词：{0}}"/>
             <TextBlock Text="{Binding CopyCount, StringFormat=已复制 {0} 次}" HorizontalAlignment="Center">
              <TextBlock.Style>
