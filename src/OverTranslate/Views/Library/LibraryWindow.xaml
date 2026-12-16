@@ -499,7 +499,12 @@
        <StackPanel Grid.Column="2"><TextBlock Text="模型类型" Style="{StaticResource LibraryLabel}"/><ComboBox x:Name="TypeBox" SelectedValuePath="Key" SelectionChanged="Type_Changed" AutomationProperties.Name="模型类型"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Value}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
       </Grid>
       <TextBlock x:Name="PlatformHint" Style="{StaticResource ProductHint}" Margin="0,10,0,0"/>
-      <TextBlock Text="API 基础地址" Style="{StaticResource LibraryLabel}"/><TextBox x:Name="EndpointBox" Style="{StaticResource Field}" TextChanged="Endpoint_Changed" AutomationProperties.Name="API 基础地址"/>
+      <TextBlock Text="API 基础地址" Style="{StaticResource LibraryLabel}"/>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBox x:Name="EndpointBox" Style="{StaticResource Field}" TextChanged="Endpoint_Changed" AutomationProperties.Name="API 基础地址"/>
+       <Button x:Name="ModelDefaultEndpointButton" Grid.Column="1" Margin="8,0,0,0" Content="使用默认地址" Style="{StaticResource SmallButton}" Click="ModelDefaultEndpoint_Click"/>
+      </Grid>
       <CheckBox x:Name="ModelInsecure" Content="允许远程 HTTP（API Key 未加密传输）" Margin="0,8,0,4" Checked="ModelInsecure_Changed" Unchecked="ModelInsecure_Changed" ToolTip="仅对当前连接生效。HTTPS 和本机 HTTP 无需开启；更换服务器后需重新确认。"/>
       <TextBlock x:Name="KeyHint" Text="API Key" Style="{StaticResource LibraryLabel}"/><PasswordBox x:Name="ModelKey" PasswordChanged="ModelKey_Changed" AutomationProperties.Name="连接 API Key"/>
       <TextBlock Text="固定模型 ID（可留空）" Style="{StaticResource LibraryLabel}"/><TextBox x:Name="ModelBox" Style="{StaticResource Field}" AutomationProperties.Name="固定模型 ID" ToolTip="可留空，仅保存连接资料；也可手动填写或从下方模型列表中选择"/>

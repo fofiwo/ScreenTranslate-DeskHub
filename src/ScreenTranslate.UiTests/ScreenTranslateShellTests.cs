@@ -768,9 +768,14 @@ public sealed partial class ScreenTranslateShellTests
 
     private sealed class CatalogHandler : System.Net.Http.HttpMessageHandler
     {
+        internal Uri? LastRequestUri { get; private set; }
+
         protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            LastRequestUri = request.RequestUri;
+            return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
             { Content = new System.Net.Http.StringContent("{\"data\":[{\"id\":\"fresh-a\"},{\"id\":\"fresh-b\"}]}") });
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
