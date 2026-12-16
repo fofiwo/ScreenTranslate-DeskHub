@@ -5,6 +5,11 @@
     "hint": "各类型共用 /v1 基础地址，分别使用对话、生图、嵌入或语音接口。模型列表可能包含其他类型。"
   },
   {
+    "name": "Azure OpenAI",
+    "endpoint": "",
+    "hint": "填写 Azure 资源的 API 基础地址，格式为 https://<资源名>.openai.azure.com/openai/v1。模型 ID 使用部署名称。"
+  },
+  {
     "name": "Anthropic",
     "endpoint": "https://api.anthropic.com/v1",
     "hint": "Claude 对话与图像理解使用原生 Messages 协议；图像理解不等于生图。",
@@ -17,7 +22,7 @@
   {
     "name": "Cloudflare Workers AI",
     "endpoint": "",
-    "hint": "请填写含真实 Account ID 的地址；对话和嵌入使用 /ai/v1，其他类型使用原生 /ai，通过 /run/{模型 ID} 调用。"
+    "hint": "填写 https://api.cloudflare.com/client/v4/accounts/<Account ID>/ai 并替换 Account ID。对话和嵌入在地址末尾加 /v1，其他类型使用原生 /ai。"
   },
   {
     "name": "Google Gemini",
@@ -34,6 +39,16 @@
       "embedding": "原生嵌入使用 models/{模型 ID}:embedContent；也可手动使用 /v1beta/openai 兼容嵌入接口。",
       "audio": "原生语音生成、理解或实时会话由模型决定，并非通用 /audio 接口。"
     }
+  },
+  {
+    "name": "Google Vertex AI",
+    "endpoint": "",
+    "hint": "在 Google Cloud 控制台获取项目和区域对应的 API 地址。所需凭证和模型 ID 以该地址对应的协议为准。"
+  },
+  {
+    "name": "Amazon Bedrock",
+    "endpoint": "",
+    "hint": "在 AWS 控制台获取所在区域的推理基础地址，并按调用协议填写模型 ID。部分接口需 AWS 签名。"
   },
   {
     "name": "DeepSeek",
@@ -77,6 +92,31 @@
     }
   },
   {
+    "name": "Kimi 国际站",
+    "endpoint": "https://api.moonshot.ai/v1",
+    "hint": "使用国际站的 API Key。国内站请选择 Kimi。"
+  },
+  {
+    "name": "腾讯混元",
+    "endpoint": "https://api.hunyuan.cloud.tencent.com/v1",
+    "hint": "使用混元的 OpenAI 兼容入口和对应 API Key。模型能力以控制台为准。"
+  },
+  {
+    "name": "百度千帆",
+    "endpoint": "https://qianfan.baidubce.com/v2",
+    "hint": "使用千帆 v2 API Key。不同模型和能力使用对应的接口。"
+  },
+  {
+    "name": "讯飞星火",
+    "endpoint": "https://spark-api-open.xf-yun.com/v1",
+    "hint": "使用星火 HTTP 接口的 APIPassword。模型 ID 请按平台文档手填。"
+  },
+  {
+    "name": "小米 MiMo",
+    "endpoint": "https://api.xiaomimimo.com/v1",
+    "hint": "使用 MiMo 开放平台的 API Key。"
+  },
+  {
     "name": "MiniMax",
     "endpoint": "https://api.minimaxi.com/v1",
     "hint": "默认国内站。对话、生图和语音共用基础地址，但原生方法和请求体不同；请手动填写模型 ID。",
@@ -110,6 +150,26 @@
     "hint": "模型路由平台；生图、语音或多模态能力以模型的输入输出模态为准，不统一使用 OpenAI 同名接口。"
   },
   {
+    "name": "xAI (Grok)",
+    "endpoint": "https://api.x.ai/v1",
+    "hint": "使用 xAI 的 API Key。模型和能力以 xAI 控制台为准。"
+  },
+  {
+    "name": "Perplexity",
+    "endpoint": "https://api.perplexity.ai",
+    "hint": "使用 Sonar 对话接口。Agent API 使用 /v1/agent，模型 ID 请按使用的接口手填。"
+  },
+  {
+    "name": "GitHub Models",
+    "endpoint": "https://models.github.ai/inference",
+    "hint": "使用具有模型调用权限的 GitHub 令牌。使用组织级推理时请按组织文档填写地址，模型 ID 可从 GitHub Models 目录复制。"
+  },
+  {
+    "name": "Hugging Face",
+    "endpoint": "https://router.huggingface.co/v1",
+    "hint": "使用 Inference Providers 的 OpenAI 兼容路由和具有推理权限的 Hugging Face 令牌。专属推理端点请手动填写。"
+  },
+  {
     "name": "Groq",
     "endpoint": "https://api.groq.com/openai/v1",
     "hint": "对话和语音共用 OpenAI 兼容基础地址。",
@@ -119,13 +179,23 @@
     }
   },
   {
+    "name": "Cerebras",
+    "endpoint": "https://api.cerebras.ai/v1",
+    "hint": "使用 Cerebras 的 OpenAI 兼容对话接口和对应 API Key。"
+  },
+  {
+    "name": "DeepInfra",
+    "endpoint": "https://api.deepinfra.com/v1/openai",
+    "hint": "使用 OpenAI 兼容入口。可用模型和能力以 DeepInfra 模型页为准。"
+  },
+  {
     "name": "Mistral AI",
     "endpoint": "https://api.mistral.ai/v1",
     "hint": "对话、嵌入和语音等共用 /v1；图像理解与图像生成使用的能力不同。"
   },
   {
     "name": "Together AI",
-    "endpoint": "https://api.together.xyz/v1",
+    "endpoint": "https://api.together.ai/v1",
     "hint": "共用 /v1；优先根据目录返回的类型筛选，未标注类型的模型仍可手动选择。"
   },
   {
@@ -156,5 +226,15 @@
     "name": "Ollama",
     "endpoint": "http://127.0.0.1:11434/v1",
     "hint": "本地 OpenAI 兼容入口，模型列表来自已安装模型。模型能力以本地安装版本为准；如使用原生 API 可填写 http://127.0.0.1:11434/api。"
+  },
+  {
+    "name": "LM Studio",
+    "endpoint": "http://localhost:1234/v1",
+    "hint": "请先启动 LM Studio 的本地服务。端口变更或使用局域网地址时，请按实际设置填写。"
+  },
+  {
+    "name": "vLLM",
+    "endpoint": "http://localhost:8000/v1",
+    "hint": "请先启动 vLLM 的 OpenAI 兼容服务器。主机、端口和 API Key 以启动配置为准。"
   }
 ]

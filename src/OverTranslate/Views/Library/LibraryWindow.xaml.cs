@@ -786,7 +786,7 @@ public partial class LibraryWindow : Window
             EditorModelIds.ItemsSource = item.ModelIds; EditorModelIds.SelectedIndex = -1;
             _lastPlatform = item.Platform; _lastType = item.ModelType; _lastEndpoint = item.Endpoint;
             KeyHint.Text = item.ApiKeyProtected.Length > 0 ? "API Key（已加密保存，留空保留同源地址原值）" : "API Key（本地接口可留空）";
-            PlatformHint.Text = ModelPlatforms.Hint(item.Platform, item.ModelType);
+            UpdateModelPlatformHint(item.Platform, item.ModelType);
         }
         finally { _loading = false; }
         PlatformBox.Focus();
@@ -803,21 +803,39 @@ public partial class LibraryWindow : Window
 
     private void ChangePlatform(string platform, string type)
     {
-        if (_editorKind != "model" || (platform == _lastPlatform && type == _lastType)) return;
-        var oldPreset = ModelPlatforms.Endpoint(_lastPlatform, _lastType, EndpointBox.Text);
-        var managed = EndpointBox.Text.Trim().Length == 0 || (oldPreset.Length > 0 && EndpointBox.Text.TrimEnd('/') == oldPreset.TrimEnd('/'));
+        if (_editorKind != "model") return;
+        platform = platform.Trim();
+        var platformChanged = !string.Equals(platform, _lastPlatform.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!platformChanged && type == _lastType) return;
+        var current = EndpointBox.Text.Trim();
+        var oldPreset = ModelPlatforms.Endpoint(_lastPlatform, _lastType, current);
+        var usesDefault = current.Length == 0 || current.TrimEnd('/') == oldPreset.TrimEnd('/');
+        var applyDefault = usesDefault || (platformChanged && ModelPlatforms.Find(platform) is not null);
         _loading = true;
         try
         {
-            if (managed) EndpointBox.Text = ModelPlatforms.Endpoint(platform, type, platform == _lastPlatform ? EndpointBox.Text : "");
+            if (applyDefault) EndpointBox.Text = ModelPlatforms.Endpoint(platform, type, platformChanged ? "" : current);
             if (!ModelPlatforms.SameOrigin(_lastEndpoint, EndpointBox.Text)) { ModelKey.Clear(); ModelInsecure.IsChecked = false; }
             ModelBox.Text = "";
             _lastPlatform = platform; _lastType = type; _lastEndpoint = EndpointBox.Text;
-            PlatformHint.Text = ModelPlatforms.Hint(platform, type);
+            UpdateModelPlatformHint(platform, type);
             InvalidateEditorModels();
         }
         finally { _loading = false; }
     }
+    private void UpdateModelPlatformHint(string platform, string type)
+    {
+        PlatformHint.Text = ModelPlatforms.Hint(platform, type);
+        ModelDefaultEndpointButton.IsEnabled = ModelPlatforms.Endpoint(platform, type).Length > 0;
+    }
+
+    private void ModelDefaultEndpoint_Click(object sender, RoutedEventArgs e)
+    {
+        ChangePlatform(PlatformBox.Text, TypeBox.SelectedValue as string ?? "chat");
+        var endpoint = ModelPlatforms.Endpoint(_lastPlatform, _lastType);
+        if (endpoint.Length > 0) EndpointBox.Text = endpoint;
+    }
+
     private void Endpoint_Changed(object sender, TextChangedEventArgs e)
     {
         if (!_ready || _loading || _editorKind != "model") return;
@@ -829,6 +847,7 @@ public partial class LibraryWindow : Window
     {
         _editorVersion++; _editorRequest?.Cancel(); _editorIds = null;
         EditorModelIds.ItemsSource = null; EditorFetchButton.IsEnabled = true;
+        EditorStatus.Text = "";
     }
 
     private void ModelKey_Changed(object sender, RoutedEventArgs e)
@@ -848,6 +867,7 @@ public partial class LibraryWindow : Window
 
     private async void EditorFetch_Click(object sender, RoutedEventArgs e)
     {
+        ChangePlatform(PlatformBox.Text, TypeBox.SelectedValue as string ?? "chat");
         var version = ++_editorVersion;
         _editorRequest?.Cancel(); _editorRequest?.Dispose();
         _editorRequest = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -987,6 +1007,7 @@ public partial class LibraryWindow : Window
     private async void SaveEditor_Click(object sender, RoutedEventArgs e)
     {
         if (_savingEditor || EditorLayer.Visibility != Visibility.Visible) return;
+        if (_editorKind == "model") ChangePlatform(PlatformBox.Text, TypeBox.SelectedValue as string ?? "chat");
         var persisted = false;
         LibraryPrompt? classify = null;
         var summarizeMetadata = false;

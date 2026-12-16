@@ -81,6 +81,8 @@
 
 打开资料库、剪贴板历史、持续翻译语言菜单或设备同步窗口后，把鼠标移到可滚动的列表或正文上，直接滚动即可，无需先点击。
 
+在“新增连接资料”中选择平台，应用会填入该平台和模型类型的 API 基础地址，例如 DeepSeek 会填入 `https://api.deepseek.com/v1`。支持 OpenAI、Claude、Gemini、通义千问、Kimi、xAI、OpenRouter 等常用云服务，以及 Ollama、LM Studio 和 vLLM。选好平台后可改成自己的中转或区域地址。编辑旧连接时可点“使用默认地址”修正网址。Azure OpenAI、Google Vertex AI、Amazon Bedrock 和 Cloudflare Workers AI 的地址取决于你的资源、区域或账号，请按编辑器提示填写。平台没有兼容的模型目录时可手填模型 ID。
+
 这里用于管理连接资料，保存资料不会自动购买服务，也不会自动应用到翻译设置。不使用自定义 AI 服务的用户可以跳过。
 
 ### 🔗 多电脑协作：少一次中转和重复整理

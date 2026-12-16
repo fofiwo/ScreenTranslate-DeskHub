@@ -14,7 +14,8 @@ public sealed partial class ScreenTranslateShellTests
     {
         var path = System.IO.Path.Combine(directory, "connection-editor", "library.json");
         var store = new LibraryStore(path);
-        using var http = new LibraryHttp(new CatalogHandler());
+        var catalog = new CatalogHandler();
+        using var http = new LibraryHttp(catalog);
         var window = new LibraryWindow(store, http, copy: _ => { })
         { Left = -10000, Top = -10000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
         T Control<T>(string name) => (T)window.FindName(name);
@@ -70,6 +71,54 @@ public sealed partial class ScreenTranslateShellTests
                 key.Clear();
             }
             Assert.True(alignmentErrors.Count == 0, string.Join(Environment.NewLine, alignmentErrors));
+
+            // 切换平台应替换草稿中的旧网址，并清除其他站点的密钥和目录。
+            NewConnection();
+            var platformBox = Control<ComboBox>("PlatformBox");
+            var typeBox = Control<ComboBox>("TypeBox");
+            var endpointBox = Control<TextBox>("EndpointBox");
+            var keyBox = Control<PasswordBox>("ModelKey");
+            endpointBox.Text = "https://www.deepseek.com";
+            keyBox.Password = "fixture-only";
+            platformBox.SelectedItem = "DeepSeek";
+            Assert.Equal("https://api.deepseek.com/v1", endpointBox.Text);
+            Assert.Empty(keyBox.Password);
+            var fetch = Control<Button>("EditorFetchButton");
+            fetch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpUntil(() => fetch.IsEnabled);
+            Assert.Equal("https://api.deepseek.com/v1/models", catalog.LastRequestUri?.AbsoluteUri);
+            Assert.Equal(2, Control<ComboBox>("EditorModelIds").Items.Count);
+
+            platformBox.SelectedItem = "Google Gemini";
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/openai", endpointBox.Text);
+            Assert.Empty(Control<ComboBox>("EditorModelIds").Items);
+            Assert.Empty(Control<TextBlock>("EditorStatus").Text);
+            typeBox.SelectedValue = "image";
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta", endpointBox.Text);
+            endpointBox.Text = "https://gateway.invalid/v1";
+            typeBox.SelectedValue = "chat";
+            Assert.Equal("https://gateway.invalid/v1", endpointBox.Text);
+
+            foreach (var preset in ModelPlatforms.Presets)
+            {
+                platformBox.SelectedItem = preset.Name;
+                var expected = ModelPlatforms.Endpoint(preset.Name, "chat");
+                Assert.Equal(expected, endpointBox.Text);
+                if (expected.Length > 0) LibraryHttp.ValidateEndpoint(endpointBox.Text);
+            }
+
+            platformBox.SelectedItem = "Cloudflare Workers AI";
+            Assert.Empty(endpointBox.Text);
+            endpointBox.Text = "https://api.cloudflare.com/client/v4/accounts/fixture-account/ai/v1";
+            typeBox.SelectedValue = "image";
+            Assert.Equal("https://api.cloudflare.com/client/v4/accounts/fixture-account/ai", endpointBox.Text);
+
+            Invoke("EditModel", new LibraryConnection { Platform = "DeepSeek", Endpoint = "https://www.deepseek.com" });
+            Assert.Equal("https://www.deepseek.com", endpointBox.Text);
+            var defaultAddress = Control<Button>("ModelDefaultEndpointButton");
+            Assert.True(defaultAddress.IsEnabled);
+            defaultAddress.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("https://api.deepseek.com/v1", endpointBox.Text);
 
             // 未获取列表、未填固定 ID 也必须能保存，并从磁盘重新打开。
             NewConnection();
