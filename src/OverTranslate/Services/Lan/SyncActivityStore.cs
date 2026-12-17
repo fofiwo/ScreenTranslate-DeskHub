@@ -8,7 +8,7 @@ internal enum SyncState { Preparing, Waiting, Running, Completed, Rejected, Fail
 internal enum SyncIssue { None, Permission, FileOrDisk, InvalidContent, Timeout, Connection, Paused, Unsupported, Clipboard }
 internal sealed record SyncActivity(string Id, SyncKind Kind, bool Incoming, string Peer, SyncState State,
     string Name = "", long Completed = 0, long Total = 0, string Folder = "", string[]? Sources = null,
-    DateTimeOffset Updated = default, SyncIssue Issue = SyncIssue.None, string DeviceId = "", string ClipboardKind = "")
+    DateTimeOffset Updated = default, SyncIssue Issue = SyncIssue.None, string DeviceId = "", string ClipboardKind = "", [property: System.Text.Json.Serialization.JsonIgnore] string Detail = "")
 {
     public bool Active => State is SyncState.Preparing or SyncState.Waiting or SyncState.Running or SyncState.Confirming;
     public string KindLabel => Kind switch
@@ -37,13 +37,14 @@ internal sealed record SyncActivity(string Id, SyncKind Kind, bool Incoming, str
         SyncIssue.Permission => "目录或文件没有访问权限", SyncIssue.FileOrDisk => "文件不可读写或磁盘空间不足",
         SyncIssue.InvalidContent => "内容格式、名称、完整性或大小不符合传输要求", SyncIssue.Timeout => "等待接收或传输超时",
         SyncIssue.Connection => "设备连接中断", SyncIssue.Paused => "本机未开启对应同步",
-        SyncIssue.Unsupported => "对方未使用接收确认，请将双方更新后重新配对",
+        SyncIssue.Unsupported => "对方不支持此传输方式，请将双方更新后重新配对",
         SyncIssue.Clipboard => "本机剪贴板被占用、内容不可读写或写入后被替换，请重新复制", _ => ""
     };
     public string Display => $"{Updated.LocalDateTime:MM-dd HH:mm:ss}  {KindLabel} · {(Incoming ? "接收自" : "发送至")} {Peer}\n{StateLabel}"
         + (Issue == SyncIssue.None ? "" : $"\n原因：{IssueLabel}")
         + (Name.Length == 0 ? "" : $" · {Name}")
         + (Total > 0 ? $" · {Completed:N0} / {Total:N0} 字节" : "")
+        + (Detail.Length == 0 || !Active ? "" : $" · {Detail}")
         + (Folder.Length == 0 ? "" : $"\n保存位置：{Folder}");
 }
 

@@ -64,7 +64,12 @@ internal sealed class LanClipboardSync : IDisposable
     private string _pendingPeer = "";
     private long _retryUntil;
     private CancellationTokenSource? _publishRequest;
-    private CancellationTokenSource? _fileRequest;
+    private readonly HashSet<CancellationTokenSource> _fileRequests = [];
+
+    private void CancelFileRequests()
+    {
+        foreach (var request in _fileRequests.ToArray()) request.Cancel();
+    }
     private CancellationTokenSource? _filePreparation;
     private volatile LanClipboardFileTypes _fileTypes;
     private int _fileVersion;
@@ -76,7 +81,7 @@ internal sealed class LanClipboardSync : IDisposable
             if (_fileTypes == value) return;
             Interlocked.Increment(ref _fileVersion);
             _fileTypes = value;
-            _fileRequest?.Cancel();
+            CancelFileRequests();
         }
     }
     public bool Enabled
@@ -86,7 +91,7 @@ internal sealed class LanClipboardSync : IDisposable
         {
             if (_enabled != value) Interlocked.Increment(ref _receiveVersion);
             _enabled = value;
-            if (!value) { _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); _fileRequest?.Cancel(); }
+            if (!value) { _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); CancelFileRequests(); }
             else _loop.Reset();
         }
     }
@@ -229,9 +234,9 @@ internal sealed class LanClipboardSync : IDisposable
 
     private async Task PublishFilesAsync(string[] paths, Func<bool> latest, string peer, long connection)
     {
-        _fileRequest?.Cancel();
+        // 新复制仅替换准备中的批次，不能中止已进入文件通道的大文件或暂停任务。
         using var request = new CancellationTokenSource();
-        _fileRequest = request;
+        _fileRequests.Add(request);
         Volatile.Write(ref _filePreparation, request);
         bool SameConnection() => !request.IsCancellationRequested && Enabled && !_disposed
             && _node.ConnectionVersion == connection && _node.ClipboardPeerKey == peer;
@@ -245,14 +250,17 @@ internal sealed class LanClipboardSync : IDisposable
                 Notice?.Invoke(this, "对方版本不支持复制文件同步。");
                 return;
             }
+            var types = FileTypes;
+            var folders = types.HasFlag(LanClipboardFileTypes.Folders);
             var files = await Task.Run(() => paths.Where(path =>
             {
                 request.Token.ThrowIfCancellationRequested();
-                return File.Exists(path);
-            }).Take(LanClipboardFiles.MaxCount + 1).ToArray(), request.Token);
+                return folders && Directory.Exists(path)
+                    || LanClipboardFiles.Allows(types, path) && File.Exists(path);
+            }).ToArray(), request.Token);
             if (files.Length == 0 || !latest() || !SameConnection()) return;
             Notice?.Invoke(this, "正在同步复制的文件…");
-            var accepted = await Task.Run(() => _node.SendClipboardFilesAsync(files, request.Token, BeginSending), request.Token);
+            var accepted = await Task.Run(() => _node.SendClipboardFilesAsync(files, request.Token, BeginSending, folders), request.Token);
             if (SameConnection() && latest())
                 Notice?.Invoke(this, accepted ? "对方已同步其启用的文件类型。" : "对方未将文件写入剪贴板，请检查对方设置或同步记录。");
         }
@@ -265,7 +273,7 @@ internal sealed class LanClipboardSync : IDisposable
         finally
         {
             Interlocked.CompareExchange(ref _filePreparation, null, request);
-            if (ReferenceEquals(_fileRequest, request)) _fileRequest = null;
+            _fileRequests.Remove(request);
         }
     }
 
@@ -355,7 +363,7 @@ internal sealed class LanClipboardSync : IDisposable
 
     public void Dispose()
     {
-        _disposed = true; _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); _fileRequest?.Cancel();
+        _disposed = true; _dirty = false; _timer.Stop(); _publishRequest?.Cancel(); CancelFileRequests();
         if (_source is null) return;
         RemoveClipboardFormatListener(_source.Handle);
         _source.RemoveHook(WndProc); _source.Dispose(); _source = null;

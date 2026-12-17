@@ -279,6 +279,9 @@ public partial class LanTransferWindow : Window
         if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() =>
         {
             if (_shutdown) return;
+            CancelFilesButton.IsEnabled = IsSending && !_node.ManualCommitting;
+            PauseFilesButton.IsEnabled = IsSending && _node.ManualStreaming;
+            PauseFilesButton.Content = _node.FilePaused ? "继续" : "暂停";
             TransferStatus.Text = $"{progress.Phase}：{progress.Name}（{progress.Completed:N0} / {progress.Total:N0} 字节）";
             TransferProgress.Value = progress.Total == 0 ? 100 : 100.0 * progress.Completed / progress.Total;
             if (progress.Phase is "已接收" or "已送达")
@@ -417,8 +420,8 @@ public partial class LanTransferWindow : Window
     {
         if (IsSending) return TransferStatus.Text = "上一批文件仍在发送，请等待或取消。";
         if (!_node.IsConnected) return TransferStatus.Text = "请先配对另一台电脑。";
-        if (paths.Length == 0 || paths.Length > 100 || paths.Any(p => !File.Exists(p) && !Directory.Exists(p)))
-            return TransferStatus.Text = "请拖入 1–100 个文件或文件夹。";
+        if (paths.Length == 0 || paths.Any(p => !File.Exists(p) && !Directory.Exists(p)))
+            return TransferStatus.Text = "请拖入可访问的文件或文件夹。";
         using var request = new CancellationTokenSource();
         var connection = _node.ConnectionVersion;
         _files = request; UpdateControls();
@@ -430,9 +433,14 @@ public partial class LanTransferWindow : Window
             return TransferStatus.Text = await _node.SendBundleAsync(paths, request.Token)
                 ? $"本批 {paths.Length} 项已全部送达并保存。" : "对方未接收本批文件，请联系对方后重试。";
         }
-        catch (OperationCanceledException) { return TransferStatus.Text = "传输已取消，已完成文件保留。若连接已断开，请重新配对后继续。"; }
+        catch (OperationCanceledException) { return TransferStatus.Text = request.IsCancellationRequested
+            ? "已取消本批传输。" : "连接中断，重连后重新发送相同内容并选择原接收目录可尝试续传。"; }
         catch (Exception) { return TransferStatus.Text = "文件未全部送达，请检查连接、接收目录权限、磁盘空间、文件名或文件大小后重试。"; }
         finally { _files = null; UpdateControls(); }
+    }
+    private void PauseFiles_Click(object sender, RoutedEventArgs e)
+    {
+        PauseFilesButton.Content = _node.ToggleFilePause() ? "继续" : "暂停";
     }
     private void CancelFiles_Click(object sender, RoutedEventArgs e) => _files?.Cancel();
     private void UpdateControls()
@@ -444,7 +452,9 @@ public partial class LanTransferWindow : Window
         ListenButton.IsEnabled = canPair && _trusted is null && LocalAddressBox.SelectedItem is IPAddress;
         ConnectButton.IsEnabled = canPair && _trusted is null;
         ChooseFilesButton.IsEnabled = _node.IsConnected && !IsSending;
-        CancelFilesButton.IsEnabled = IsSending;
+        CancelFilesButton.IsEnabled = IsSending && !_node.ManualCommitting;
+        PauseFilesButton.IsEnabled = IsSending && _node.ManualStreaming;
+        PauseFilesButton.Content = _node.FilePaused ? "继续" : "暂停";
     }
 
     private void UpdateClipboardFileControls() => ClipboardFileTypesPanel.IsEnabled =

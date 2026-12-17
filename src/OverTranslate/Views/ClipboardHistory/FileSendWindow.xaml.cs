@@ -24,7 +24,7 @@ public partial class FileSendWindow : Window
             if (!_paths.Contains(path, StringComparer.OrdinalIgnoreCase)) _paths.Add(path);
         SourceList.ItemsSource = _paths.ToArray();
         SelectionHint.Text = _paths.Count == 0 ? "请选择文件，或关闭后把文件 / 文件夹拖到剪贴板窗口。"
-            : $"共 {_paths.Count} 项 · 每批最多 100 项、10000 个文件与文件夹、64 GB。";
+            : $"共 {_paths.Count} 项 · 新版设备支持流式传输和断点续传。";
         UpdateRecipient();
     }
     private void Recipient_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) { if (SendButton is not null) UpdateRecipient(); }
@@ -33,7 +33,7 @@ public partial class FileSendWindow : Window
         var peer = RecipientBox.SelectedItem as LanDeviceChoice;
         ConnectionHint.Text = peer is null ? "尚无已连接设备，请先到“设备与同步”配对。"
             : !peer.Supported ? "对方版本不支持接收确认，请更新对方后重新配对。" : "仅发送到所选设备，其他已连接设备不接收本批文件。";
-        SendButton.IsEnabled = peer?.Supported == true && _paths.Count is > 0 and <= 100;
+        SendButton.IsEnabled = peer?.Supported == true && _paths.Count > 0;
     }
     private void AddFiles_Click(object sender, RoutedEventArgs e)
     {

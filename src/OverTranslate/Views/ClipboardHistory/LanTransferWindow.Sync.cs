@@ -8,6 +8,7 @@ public partial class LanTransferWindow
 {
     private SyncActivityStore _activities = null!;
     internal static event EventHandler? SyncStateChanged;
+    internal static LanNode? TransferNode(string? id) => Connections.FirstOrDefault(w => w._deviceId == id)?._node;
     internal static void CancelCurrentSend(string id) => Connections.FirstOrDefault(w => w._deviceId == id)?._files?.Cancel();
     internal static string CurrentSyncStatus
     {

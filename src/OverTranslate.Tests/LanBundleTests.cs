@@ -8,6 +8,25 @@ namespace OverTranslate.Tests;
 public sealed class LanBundleTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "lan-bundle-test-" + Guid.NewGuid().ToString("N"));
+    [Fact]
+    public async Task Clipboard_folder_preserves_tree_and_filters_only_top_level_items()
+    {
+        var source = Path.Combine(_root, "project.png");
+        Directory.CreateDirectory(Path.Combine(source, "sub", "empty"));
+        File.WriteAllText(Path.Combine(source, "sub", "raw.bin"), "fixture");
+        File.WriteAllText(Path.Combine(source, "inside.txt"), "inside");
+        var loose = Path.Combine(_root, "note.txt");
+        File.WriteAllText(loose, "outside");
+        using var bundle = await LanBundle.CreateAsync([source, loose], default, true, true);
+        var tree = await LanBundle.ExtractAsync(bundle.Path, _root, "tree", default, LanClipboardFileTypes.Folders);
+        Assert.True(Directory.Exists(Path.Combine(tree, "project.png", "sub", "empty")));
+        Assert.Equal("fixture", File.ReadAllText(Path.Combine(tree, "project.png", "sub", "raw.bin")));
+        Assert.False(File.Exists(Path.Combine(tree, "note.txt")));
+        var flat = await LanBundle.ExtractAsync(bundle.Path, _root, "flat", default, LanClipboardFileTypes.Text);
+        Assert.Equal("note.txt", Path.GetFileName(Assert.Single(Directory.GetFileSystemEntries(flat))));
+        await Assert.ThrowsAsync<InvalidDataException>(() => LanBundle.CreateAsync([source], default, true));
+    }
+
     public LanBundleTests() => Directory.CreateDirectory(_root);
     public void Dispose() => Directory.Delete(_root, true);
 

@@ -12,7 +12,7 @@ using System.Text;
 
 namespace OverTranslate.Services.Lan;
 
-internal sealed class LanNode : IAsyncDisposable
+internal sealed partial class LanNode : IAsyncDisposable
 {
     private readonly string _name;
     private readonly Func<string> _receiveFolder;
@@ -212,10 +212,10 @@ internal sealed class LanNode : IAsyncDisposable
                 if (!IsLocalAddress(remote)) throw new InvalidDataException("仅接受局域网设备。");
                 var accepted = ConfirmPairAsync is { } confirm
                     && await confirm(new(name, remote.ToString()), timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
-                await LanProtocol.WriteHeaderAsync(ssl, new("paired", Name: _name, Accepted: accepted, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true), timeout.Token).ConfigureAwait(false);
+                await LanProtocol.WriteHeaderAsync(ssl, new("paired", Name: _name, Accepted: accepted, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true, Streaming: true), timeout.Token).ConfigureAwait(false);
                 if (!accepted) { ssl.Dispose(); client.Dispose(); client = null; await Task.Delay(500, token).ConfigureAwait(false); continue; }
                 var session = new Session(client, ssl, hello.FileOffers, hello.Reconnect, hello.FileCancellation, hello.ClipboardFiles)
-                { PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(PairCode.Replace("-", "") + "\0" + name)) };
+                { Streaming = hello.Streaming && hello.FileCancellation, PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(PairCode.Replace("-", "") + "\0" + name)) };
                 client = null;
                 await RunSessionAsync(session, name, token).ConfigureAwait(false);
             }
@@ -270,13 +270,13 @@ internal sealed class LanNode : IAsyncDisposable
             string proof;
             try { proof = Convert.ToHexString(HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(challenge.Id))); }
             finally { CryptographicOperations.ZeroMemory(secret); }
-            await LanProtocol.WriteHeaderAsync(ssl, new("hello", Name: _name, Hash: proof, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true), timeout.Token).ConfigureAwait(false);
+            await LanProtocol.WriteHeaderAsync(ssl, new("hello", Name: _name, Hash: proof, FileOffers: true, Reconnect: true, FileCancellation: true, ClipboardFiles: true, Streaming: true), timeout.Token).ConfigureAwait(false);
             var response = await LanProtocol.ReadHeaderAsync(ssl, timeout.Token).ConfigureAwait(false);
             if (response.Kind != "paired" || !response.Accepted) throw new IOException("对方未接受配对。");
             var name = ValidateDeviceName(response.Name);
             runToken.ThrowIfCancellationRequested();
             var session = new Session(client, ssl, response.FileOffers, response.Reconnect, response.FileCancellation, response.ClipboardFiles)
-            { PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(normalized + "\0" + name)) };
+            { Streaming = response.Streaming && response.FileCancellation, PeerKey = LanProtocol.Hash(Encoding.UTF8.GetBytes(normalized + "\0" + name)) };
             _clientTask = RunSessionAsync(session, name, runToken);
         }
         catch { ssl?.Dispose(); client.Dispose(); throw; }
@@ -303,6 +303,16 @@ internal sealed class LanNode : IAsyncDisposable
                     session.CancelConfirmation(header.Id);
                     continue;
                 }
+                if (header.Kind == "tree-progress" && channel == 0 && session.Streaming)
+                {
+                    if (header.Id == session.TreeRequest) Interlocked.Exchange(ref session.TreeTick, Environment.TickCount64);
+                    continue;
+                }
+                if (header.Kind == "tree-reply" && channel == 0 && session.Streaming)
+                {
+                    session.TreeReply?.TrySetResult(header);
+                    continue;
+                }
                 if (header.Kind == "ack")
                 {
                     if (session.Pending.TryRemove(header.Id, out var pending)) pending.TrySetResult(header.Accepted);
@@ -320,7 +330,7 @@ internal sealed class LanNode : IAsyncDisposable
                 {
                     if (header.Kind == "file-offer")
                     {
-                        if (!session.FileOffers || offer is not null) throw new InvalidDataException("文件请求无效。");
+                        if (!session.FileOffers || offer is not null || header.Streaming && !session.Streaming) throw new InvalidDataException("文件请求无效。");
                         using var confirmation = session.BeginConfirmation(header.Id, token);
                         confirmation.CancelAfter(TimeSpan.FromMinutes(5));
                         string? folder = null;
@@ -334,15 +344,24 @@ internal sealed class LanNode : IAsyncDisposable
                             }
                             else if (ConfirmFilesAsync is { } confirm)
                                 folder = await confirm(header, confirmation.Token).WaitAsync(confirmation.Token).ConfigureAwait(false);
-                            if (folder is not null) folder = LanFiles.ValidateFolder(folder);
+                            if (folder is not null)
+                            {
+                                folder = LanFiles.ValidateFolder(folder);
+                                if (header.Streaming) Directory.CreateDirectory(folder);
+                            }
                         }
                         catch (Exception ex) when (!token.IsCancellationRequested && !session.Closed.IsCancellationRequested)
-                        { activity = activity with { Issue = session.ConfirmationCancelled(header.Id) ? SyncIssue.None : ex is OperationCanceledException ? SyncIssue.Timeout : SyncActivityStore.IssueFor(ex) }; }
+                        { folder = null; activity = activity with { Issue = session.ConfirmationCancelled(header.Id) ? SyncIssue.None : ex is OperationCanceledException ? SyncIssue.Timeout : SyncActivityStore.IssueFor(ex) }; }
                         finally { session.EndConfirmation(); }
                         if (session.ConfirmationCancelled(header.Id)) folder = null;
                         offer = folder is null ? null : (header, folder, clipboard);
                         RecordActivity(activity with { State = folder is not null ? SyncState.Running : session.ConfirmationCancelled(header.Id) ? SyncState.Cancelled : SyncState.Rejected });
                         await session.WriteAsync(new("ack", header.Id, Accepted: folder is not null), null, null, token, session.FileCancellation ? 0 : 1).ConfigureAwait(false);
+                        if (folder is not null && header.Streaming)
+                        {
+                            offer = null;
+                            await ReceiveTreeAsync(session, header, folder, clipboard, activity, name).ConfigureAwait(false);
+                        }
                         continue;
                     }
                     var applied = true;
@@ -396,7 +415,7 @@ internal sealed class LanNode : IAsyncDisposable
                                 if (clipboardReception is not null)
                                 {
                                     activity = activity with { Folder = path };
-                                    await clipboardReception.ApplyAsync(Directory.GetFiles(path), name, receiveTimeout.Token).ConfigureAwait(false);
+                                    await clipboardReception.ApplyAsync(Directory.GetFileSystemEntries(path), name, receiveTimeout.Token).ConfigureAwait(false);
                                     ClipboardNotice?.Invoke(this, $"已接收来自 {name} 的文件，可直接粘贴。");
                                 }
                             }
@@ -489,7 +508,7 @@ internal sealed class LanNode : IAsyncDisposable
         }
         catch (Exception)
         {
-            if (!token.IsCancellationRequested) Changed?.Invoke(this, "连接已中断；未完成的传输已取消，请重新配对。");
+            if (!token.IsCancellationRequested) Changed?.Invoke(this, "连接已中断；请重连后重新发送原批次，尝试续传。");
         }
         finally
         {
@@ -543,21 +562,31 @@ internal sealed class LanNode : IAsyncDisposable
     public Task<bool> SendBundleAsync(string[] paths, CancellationToken token = default) =>
         SendBundleAsync(paths, token, false, null);
 
-    internal Task<bool> SendClipboardFilesAsync(string[] paths, CancellationToken token, Func<bool> canSend) =>
-        SendBundleAsync(paths, token, true, canSend);
+    internal Task<bool> SendClipboardFilesAsync(string[] paths, CancellationToken token, Func<bool> canSend, bool folders = false) =>
+        SendBundleAsync(paths, token, true, canSend, folders);
 
-    private async Task<bool> SendBundleAsync(string[] paths, CancellationToken token, bool clipboardFiles, Func<bool>? canSend)
+    private async Task<bool> SendBundleAsync(string[] paths, CancellationToken token, bool clipboardFiles, Func<bool>? canSend, bool folders = false)
     {
         var session = _session ?? throw new InvalidOperationException("请先配对另一台电脑。");
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(token, session.Closed);
         var label = clipboardFiles ? "剪贴板文件" : "接收文件";
         var activity = new SyncActivity(Guid.NewGuid().ToString("N"), SyncKind.Files, false, PeerName,
             SyncState.Preparing, $"{label}-{paths.Length}项-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
-            Sources: clipboardFiles ? null : paths.ToArray());
-        RecordActivity(activity);
+            Sources: clipboardFiles ? null : paths.ToArray(), ClipboardKind: clipboardFiles ? "files" : "");
+        if (session.Streaming) _requests[activity.Id] = preparation;
         try
         {
+            RecordActivity(activity);
+            preparation.Token.ThrowIfCancellationRequested();
             if (!session.FileOffers || clipboardFiles && !session.ClipboardFiles)
+            {
+                RecordActivity(activity with { State = SyncState.Failed, Issue = SyncIssue.Unsupported });
+                return false;
+            }
+            if (session.Streaming)
+                return await SendTreeAsync(session, paths, activity, clipboardFiles, folders, canSend, preparation.Token).ConfigureAwait(false);
+            // 旧版接收端没有文件夹自动同步授权，不能把目录内容发给它再等待拒收。
+            if (clipboardFiles && folders && paths.Any(Directory.Exists))
             {
                 RecordActivity(activity with { State = SyncState.Failed, Issue = SyncIssue.Unsupported });
                 return false;
@@ -570,9 +599,15 @@ internal sealed class LanNode : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            RecordActivity(activity with { State = token.IsCancellationRequested ? SyncState.Cancelled : SyncState.Failed, Issue = token.IsCancellationRequested ? SyncIssue.None : SyncActivityStore.IssueFor(ex) });
+            var cancelled = token.IsCancellationRequested || preparation.IsCancellationRequested && !session.Closed.IsCancellationRequested;
+            RecordActivity(activity with
+            {
+                State = cancelled ? SyncState.Cancelled : session.Closed.IsCancellationRequested ? SyncState.Interrupted : SyncState.Failed,
+                Issue = cancelled ? SyncIssue.None : SyncActivityStore.IssueFor(ex)
+            });
             throw;
         }
+        finally { _requests.TryRemove(activity.Id, out _); }
     }
 
     private async Task<bool> SendAsync(Session session, string kind, string name, Stream body, string hash, CancellationToken token,
@@ -659,16 +694,23 @@ internal sealed class LanNode : IAsyncDisposable
         finally { session.Pending.TryRemove(header.Id, out _); gate.Release(); }
     }
 
-    internal static async Task<bool> WaitForReceiptAsync(Task<bool> receipt, Func<long> lastActivity,
+    internal static async Task<T> WaitForReceiptAsync<T>(Task<T> receipt, Func<long> lastActivity,
+        TimeSpan idleTimeout, CancellationToken token)
+    {
+        await WaitForProgressAsync(receipt, lastActivity, idleTimeout, token).ConfigureAwait(false);
+        return await receipt.ConfigureAwait(false);
+    }
+
+    internal static async Task WaitForProgressAsync(Task receipt, Func<long> lastActivity,
         TimeSpan idleTimeout, CancellationToken token)
     {
         while (true)
         {
-            try { return await receipt.WaitAsync(idleTimeout, token).ConfigureAwait(false); }
+            try { await receipt.WaitAsync(idleTimeout, token).ConfigureAwait(false); return; }
             catch (TimeoutException)
             {
                 // 超时计时器与确认可能同时完成；优先消费已经到达的真实结果。
-                if (receipt.IsCompleted) return await receipt.ConfigureAwait(false);
+                if (receipt.IsCompleted) { await receipt.ConfigureAwait(false); return; }
                 if (Environment.TickCount64 - lastActivity() >= idleTimeout.TotalMilliseconds) throw;
                 // 对方的确认可能排在它正在发送的大文件后面；有传输进展就继续等。
             }
@@ -719,6 +761,10 @@ internal sealed class LanNode : IAsyncDisposable
 
     private sealed class Session(TcpClient client, SslStream stream, bool fileOffers, bool reconnect, bool fileCancellation, bool clipboardFiles) : IDisposable
     {
+        public bool Streaming { get; init; }
+        public volatile TaskCompletionSource<LanHeader>? TreeReply;
+        public volatile string? TreeRequest;
+        public long TreeTick;
         public string PeerKey { get; init; } = "";
         public bool FileCancellation { get; } = fileCancellation;
         private readonly object _confirmationGate = new();
@@ -764,6 +810,8 @@ internal sealed class LanNode : IAsyncDisposable
         private int _disposed;
         public Stream Stream => _multiplex.Clipboard;
         public Stream FileStream => _multiplex.Files;
+        public long LastFileRead => _multiplex.LastFileRead;
+        public long LastFileWrite => _multiplex.LastFileWrite;
         public Stream LibraryStream => _multiplex.Library;
         public ConcurrentDictionary<string, TaskCompletionSource<bool>> Pending { get; } = new();
 
@@ -812,6 +860,12 @@ internal sealed class LanNode : IAsyncDisposable
                 Touch();
                 if (body is not null)
                 {
+                    if (body is MemoryStream memory && memory.TryGetBuffer(out var segment) && memory.Position == 0 && channel == 1)
+                    {
+                        await target.WriteAsync(segment.AsMemory(), writeToken).ConfigureAwait(false);
+                        Touch();
+                        return;
+                    }
                     var buffer = new byte[idle is null ? 65536 : LanMultiplexStream.MaxChunk];
                     long total = 0;
                     while (true)

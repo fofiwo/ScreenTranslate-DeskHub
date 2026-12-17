@@ -33,6 +33,7 @@ public partial class ClipboardHistoryWindow
             var item = items.FirstOrDefault(x => x.Kind == kind && x.Active) ?? items.FirstOrDefault(x => x.Kind == kind);
             if (item is null) continue;
             parts.Add($"{item.KindLabel}：{item.StateLabel}" + (item.Active && item.Total > 0 ? $" {100.0 * item.Completed / item.Total:N0}%" : "")
+                + (item.Active && item.Detail.Length > 0 ? " · " + item.Detail : "")
                 + $"（{item.Updated.LocalDateTime:HH:mm}）");
         }
         SyncSummaryText.Text = _syncActivities.StorageWarning.Length > 0 ? _syncActivities.StorageWarning
@@ -40,6 +41,7 @@ public partial class ClipboardHistoryWindow
         var active = items.FirstOrDefault(x => x.Active && x.Kind != SyncKind.Connection);
         SyncProgress.Visibility = active is null ? Visibility.Collapsed : Visibility.Visible;
         SyncProgress.IsIndeterminate = active is not null && (active.Total == 0 || active.State is SyncState.Preparing or SyncState.Waiting or SyncState.Confirming);
+        RefreshPauseButton();
         SyncProgress.Value = active is { Total: > 0 } ? 100.0 * active.Completed / active.Total : 0;
     }
     private void Sync_DragOver(object sender, System.Windows.DragEventArgs e)
@@ -83,7 +85,7 @@ public partial class ClipboardHistoryWindow
         SendConnectionHint.Text = peer is null ? _sendRecipientId is not null
                 ? "原接收设备已断开，请重新选择接收设备。" : "暂无在线设备 · 点击上方连接状态进行配对"
             : !peer.Supported ? "对方版本不支持接收确认，请更新后重新连接。" : "仅发送到所选设备";
-        SendFilesButton.IsEnabled = !_inlineSending && peer?.Supported == true && _sendPaths.Count is > 0 and <= 100;
+        SendFilesButton.IsEnabled = !_inlineSending && peer?.Supported == true && _sendPaths.Count > 0;
         SendFilesButton.Content = _inlineSending ? "正在发送…" : _sendPaths.Count > 0 ? $"发送 {_sendPaths.Count} 项" : "发送文件";
         SendFilesButton.ToolTip = _inlineSending ? "等待对方确认或传输完成，可点击取消传输" : peer?.Supported != true
             ? SendConnectionHint.Text : _sendPaths.Count == 0 ? "请先添加文件或文件夹" : "发送到所选设备，对方确认后开始传输";
@@ -92,18 +94,19 @@ public partial class ClipboardHistoryWindow
         SendDropHint.Visibility = _sendPaths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SendRecipientEmpty.Visibility = peer is null ? Visibility.Visible : Visibility.Collapsed;
         SendRecipientEmpty.Text = _sendRecipientId is null ? "暂无在线设备" : "请重新选择接收设备";
+        RefreshPauseButton();
         CancelInlineSendButton.Visibility = _inlineSending ? Visibility.Visible : Visibility.Collapsed;
     }
     private void AddSendSources(string[] paths)
     {
         var combined = _sendPaths.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (combined.Length > 100) { SendSelectionHint.Text = "每批最多 100 项，请分批添加。"; return; }
+
         if (paths.Any(p => !File.Exists(p) && !Directory.Exists(p)))
         { SendSelectionHint.Text = "部分路径无法访问或已不存在，请重新添加。"; return; }
         _sendPaths.Clear(); _sendPaths.AddRange(combined);
         SendSourceList.ItemsSource = _sendPaths.ToArray();
         SendSelectionHint.Text = _sendPaths.Count == 0 ? "尚未添加文件"
-            : $"已添加 {_sendPaths.Count} 项 · 每批最多 10000 个文件与文件夹、64 GB";
+            : $"已添加 {_sendPaths.Count} 项 · 新版设备支持断点续传";
         RefreshSendRecipients();
     }
     private void AddSendFiles_Click(object sender, RoutedEventArgs e)
@@ -138,7 +141,7 @@ public partial class ClipboardHistoryWindow
     }
     private async void SendToDevice_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _inlineSending || _sendPaths.Count is 0 or > 100
+        if (_busy || _inlineSending || _sendPaths.Count == 0
             || SendRecipientBox.SelectedItem is not LanDeviceChoice { Supported: true } peer) return;
         if (_sendPaths.Any(p => !File.Exists(p) && !Directory.Exists(p)))
         { SendSelectionHint.Text = "部分路径已不存在，请清空后重新添加。"; return; }
@@ -146,6 +149,19 @@ public partial class ClipboardHistoryWindow
         SendSelectionHint.Text = "正在准备，等待对方确认接收…";
         try { SendSelectionHint.Text = await LanTransferWindow.SendToDeviceAsync(peer, _sendPaths.ToArray()); }
         finally { _busy = _inlineSending = false; _sendingDeviceId = null; RefreshSendRecipients(); ScheduleDismiss(); }
+    }
+    private void RefreshPauseButton()
+    {
+        var node = LanTransferWindow.TransferNode(_sendingDeviceId);
+        CancelInlineSendButton.IsEnabled = node?.ManualCommitting != true;
+        PauseInlineSendButton.Visibility = _inlineSending && node?.ManualStreaming == true ? Visibility.Visible : Visibility.Collapsed;
+        PauseInlineSendButton.Content = node?.FilePaused == true ? "继续" : "暂停";
+    }
+    private void PauseInlineSend_Click(object sender, RoutedEventArgs e)
+    {
+        if (LanTransferWindow.TransferNode(_sendingDeviceId) is { ManualStreaming: true } node)
+            node.ToggleFilePause();
+        RefreshPauseButton();
     }
     private void CancelInlineSend_Click(object sender, RoutedEventArgs e)
     { if (_sendingDeviceId is { } id) LanTransferWindow.CancelCurrentSend(id); }
