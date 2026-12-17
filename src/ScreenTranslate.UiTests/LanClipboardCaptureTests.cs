@@ -257,6 +257,8 @@ public sealed partial class LanClipboardCaptureTests
                 (_, _, _) => throw new InvalidOperationException("未启用的文件不得发布"));
             Assert.False(await client.SendClipboardFilesAsync([picture], default, () => true));
             Assert.Empty(Directory.GetDirectories(Path.Combine(root, "A")));
+            LanProgress? mixedReceipt = null;
+            host.Progress += (_, progress) => { if (progress.Phase == "已接收") mixedReceipt = progress; };
             var mixedPaths = new List<string>();
             host.PrepareClipboardFiles = () => new(LanClipboardFileTypes.Text, () => true, (paths, _, _) =>
             {
@@ -265,6 +267,21 @@ public sealed partial class LanClipboardCaptureTests
             });
             Assert.True(await client.SendClipboardFilesAsync([picture, document], default, () => true));
             Assert.Equal("文档.txt", Path.GetFileName(Assert.Single(mixedPaths)));
+            Assert.NotNull(mixedReceipt);
+            Assert.Equal(new FileInfo(document).Length, mixedReceipt.PayloadBytes);
+            Assert.Equal(new FileInfo(picture).Length + new FileInfo(document).Length, mixedReceipt.Completed);
+
+            var folder = Directory.CreateDirectory(Path.Combine(root, "tree")).FullName;
+            File.WriteAllText(Path.Combine(folder, "inside.txt"), "nested");
+            Assert.False(await client.SendClipboardFilesAsync([folder], default, () => true, folders: true));
+            mixedPaths.Clear();
+            host.PrepareClipboardFiles = () => new(LanClipboardFileTypes.Folders, () => true, (paths, _, _) =>
+            {
+                mixedPaths.AddRange(paths);
+                return Task.CompletedTask;
+            });
+            Assert.True(await client.SendClipboardFilesAsync([folder, document], default, () => true, folders: true));
+            Assert.Equal("nested", File.ReadAllText(Path.Combine(Assert.Single(mixedPaths), "inside.txt")));
 
             var journalPath = Path.Combine(root, "journal.json");
             host.Activities = new SyncActivityStore(journalPath);
@@ -275,6 +292,8 @@ public sealed partial class LanClipboardCaptureTests
             Assert.Equal(SyncIssue.Clipboard, receipt.Issue);
             Assert.Equal("fixture document", File.ReadAllText(Assert.Single(Directory.GetFiles(receipt.Folder))));
 
+            types |= LanClipboardFileTypes.Folders;
+            data = new DataObject(DataFormats.FileDrop, new[] { picture, document, blocked, folder });
             host.PrepareClipboardFiles = () => new(types, () => true, (paths, origin, _) =>
             {
                 Assert.Equal("fixture-B", origin);
@@ -288,15 +307,22 @@ public sealed partial class LanClipboardCaptureTests
                 return Task.CompletedTask;
             });
             using var a = new LanClipboardSync(Dispatcher.CurrentDispatcher, host,
-                () => LanClipboardSync.CaptureAsync(data, types), () => 1, listen: false);
+                () => LanClipboardSync.CaptureAsync(data, types), () => 1, listen: false) { FileTypes = types };
             using var b = new LanClipboardSync(Dispatcher.CurrentDispatcher, client,
-                () => LanClipboardSync.CaptureAsync(data, types), () => 2, listen: false);
+                () => LanClipboardSync.CaptureAsync(data, types), () => 2, listen: false) { FileTypes = types };
+            // 独立序号保持不变时，双方都必须在对端确认后收到成功提示。
+            var sentA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var sentB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            a.Notice += (_, message) => { if (message == "对方已同步其启用的文件类型。") sentA.TrySetResult(); };
+            b.Notice += (_, message) => { if (message == "对方已同步其启用的文件类型。") sentB.TrySetResult(); };
             a.NotifyClipboardChanged();
             b.NotifyClipboardChanged();
+            await Task.WhenAll(sentA.Task, sentB.Task).WaitAsync(TimeSpan.FromSeconds(8));
             foreach (var received in new[] { receivedA, receivedB })
             {
                 var paths = await received.Task.WaitAsync(TimeSpan.FromSeconds(8));
-                Assert.Equal(2, paths.Length);
+                Assert.Equal(3, paths.Length);
+                Assert.Equal("nested", File.ReadAllText(Path.Combine(paths.Single(Directory.Exists), "inside.txt")));
                 Assert.Equal(bytes, File.ReadAllBytes(paths.Single(path => Path.GetFileName(path) == "示例.PNG")));
                 Assert.Equal("fixture document", File.ReadAllText(paths.Single(path => Path.GetFileName(path) == "文档.txt")));
             }
@@ -334,7 +360,7 @@ public sealed partial class LanClipboardCaptureTests
             using var sync = new LanClipboardSync(dispatcher, client, () =>
                 Task.FromResult<LanClipboardPayload?>(sequence == 1
                     ? new("files", [], Files: [file, file])
-                    : new("text", "new copy"u8.ToArray())), () => sequence, listen: false);
+                    : new("text", "new copy"u8.ToArray())), () => sequence, listen: false) { FileTypes = LanClipboardFileTypes.Text };
 
             // Preparing is raised before the archive starts. The duplicate paths would fail if preparation proceeds.
             journal.Changed += (_, _) => dispatcher.Invoke(() =>

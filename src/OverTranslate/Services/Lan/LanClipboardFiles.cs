@@ -7,7 +7,7 @@ namespace OverTranslate.Services.Lan;
 [Flags]
 internal enum LanClipboardFileTypes
 {
-    None = 0, Images = 1, Text = 2, Documents = 4, Archives = 8, Audio = 16, Video = 32
+    None = 0, Images = 1, Text = 2, Documents = 4, Archives = 8, Audio = 16, Video = 32, Folders = 64
 }
 
 internal sealed record LanClipboardFileReception(LanClipboardFileTypes Types, Func<bool> CanApply,
@@ -44,7 +44,7 @@ internal static class LanClipboardFiles
         if (data.GetData(DataFormats.FileDrop, false) is not string[] paths)
             throw new System.Runtime.InteropServices.ExternalException("文件剪贴板尚未就绪。");
         return paths.Where(path => !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path)
-            && !path.StartsWith(@"\\", StringComparison.Ordinal) && Allows(types, path))
+            && !path.StartsWith(@"\\", StringComparison.Ordinal) && (types.HasFlag(LanClipboardFileTypes.Folders) || Allows(types, path)))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

@@ -34,7 +34,12 @@ public partial class SyncActivityWindow : Window
         var item = ActivityList.SelectedItem as SyncActivity;
         OpenFolderButton.IsEnabled = item is { Incoming: true, Folder.Length: > 0 };
         RetryButton.IsEnabled = !_retrying && item is { Incoming: false, Kind: SyncKind.Files, Active: false, Sources.Length: > 0 };
-        CancelSendButton.IsEnabled = item is { Incoming: false, Kind: SyncKind.Files, Active: true, Sources.Length: > 0 };
+        var node = LanTransferWindow.TransferNode(item?.DeviceId);
+        var streaming = item is { Incoming: false, Kind: SyncKind.Files, State: SyncState.Running } && node?.CanControl(item.Id) == true;
+        PauseSendButton.IsEnabled = streaming;
+        PauseSendButton.Content = streaming && node!.FilePaused ? "继续" : "暂停";
+        CancelSendButton.IsEnabled = item is { Incoming: false, Kind: SyncKind.Files, Active: true, State: not SyncState.Confirming }
+            && (item.Sources is { Length: > 0 } || node?.CanCancel(item.Id) == true);
     }
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -61,6 +66,16 @@ public partial class SyncActivityWindow : Window
         finally { _retrying = false; Selection_Changed(this, null!); }
     }
     private void Setup_Click(object sender, RoutedEventArgs e) => LanTransferWindow.Open();
+    private void PauseSend_Click(object sender, RoutedEventArgs e)
+    {
+        if (ActivityList.SelectedItem is SyncActivity activity)
+            LanTransferWindow.TransferNode(activity.DeviceId)?.ToggleFilePause(activity.Id);
+        Selection_Changed(this, null!);
+    }
     private void CancelSend_Click(object sender, RoutedEventArgs e)
-    { if (ActivityList.SelectedItem is SyncActivity activity) LanTransferWindow.CancelCurrentSend(activity.DeviceId); }
+    {
+        if (ActivityList.SelectedItem is not SyncActivity activity) return;
+        if (activity.ClipboardKind == "files") LanTransferWindow.TransferNode(activity.DeviceId)?.CancelStream(activity.Id);
+        else LanTransferWindow.CancelCurrentSend(activity.DeviceId);
+    }
 }

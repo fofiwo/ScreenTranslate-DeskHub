@@ -14,6 +14,9 @@ internal sealed class LanMultiplexStream : IDisposable
     private readonly Lane[] _lanes;
     public Stream Clipboard => _lanes[0];
     public Stream Files => _lanes[1];
+    private long _fileRead, _fileWrite;
+    public long LastFileRead => Interlocked.Read(ref _fileRead);
+    public long LastFileWrite => Interlocked.Read(ref _fileWrite);
     public Stream Library => _lanes[2];
     public Task Completion { get; }
 
@@ -91,6 +94,7 @@ internal sealed class LanMultiplexStream : IDisposable
             _current ??= await Queue.Reader.ReadAsync(linked.Token).ConfigureAwait(false);
             var count = Math.Min(buffer.Length, _current.Length - _offset);
             _current.AsMemory(_offset, count).CopyTo(buffer); _offset += count;
+            if (channel == 1) Interlocked.Exchange(ref owner._fileRead, Environment.TickCount64);
             if (_offset == _current.Length)
             {
                 _current = null; _offset = 0;
@@ -109,6 +113,7 @@ internal sealed class LanMultiplexStream : IDisposable
                 await Receipt.WaitAsync(linked.Token).ConfigureAwait(false);
                 Interlocked.Exchange(ref AwaitingReceipt, 1);
                 await owner.FrameAsync(channel, buffer[..count], linked.Token).ConfigureAwait(false);
+                if (channel == 1) Interlocked.Exchange(ref owner._fileWrite, Environment.TickCount64);
                 buffer = buffer[count..];
             }
         }

@@ -34,6 +34,7 @@
      </Style></TextBlock.Style>
     </TextBlock>
     <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,4,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,4,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
     <TextBlock Text="{Binding IssueLabel}" Style="{StaticResource ProductInlineError}"/>
     <TextBlock Margin="0,4,0,0"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource ProductHint}"><Style.Triggers><DataTrigger Binding="{Binding Total}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
      <Run Text="{Binding Completed, StringFormat={}{0:N0}}"/><Run Text=" / "/><Run Text="{Binding Total, StringFormat={}{0:N0}}"/><Run Text=" 字节"/>
@@ -45,6 +46,7 @@
    <TextBlock x:Name="RetryFeedback" Style="{StaticResource ProductHint}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
    <TextBlock Text="资料库失败后自动重试；剪贴板失败可重新复制。文件可选择记录重新发送。" Style="{StaticResource ProductHint}" Margin="0,0,0,10"/>
    <WrapPanel Margin="0,0,-8,-8">
+   <Button x:Name="PauseSendButton" Content="暂停" Style="{StaticResource ProductSecondaryButton}" Click="PauseSend_Click" IsEnabled="False" Margin="0,0,8,8"/>
    <Button x:Name="CancelSendButton" Content="取消发送" Style="{StaticResource ProductSecondaryButton}" Click="CancelSend_Click" IsEnabled="False" Margin="0,0,8,8"/>
    <Button x:Name="RetryButton" Content="重新发送…" ToolTip="重新选择接收方并发送" Style="{StaticResource ProductSecondaryButton}" Click="Retry_Click" IsEnabled="False" Margin="0,0,8,8"/>
    <Button x:Name="OpenFolderButton" Content="打开接收目录" Style="{StaticResource ProductSecondaryButton}" Click="OpenFolder_Click" IsEnabled="False" Margin="0,0,8,8"/>

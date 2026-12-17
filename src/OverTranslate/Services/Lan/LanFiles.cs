@@ -7,7 +7,7 @@ internal static class LanFiles
 {
     public static void ValidateName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || name is "." or ".."
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".."
             || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('/') || name.Contains('\\')
             || name.EndsWith('.') || name.EndsWith(' ') || name.Any(char.IsControl))
             throw new InvalidDataException("文件名无效。");

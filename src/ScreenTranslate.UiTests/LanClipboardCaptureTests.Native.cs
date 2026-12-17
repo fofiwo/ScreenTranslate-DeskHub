@@ -35,25 +35,59 @@ public sealed partial class LanClipboardCaptureTests
             host.ConfirmPairAsync = (_, _) => Task.FromResult(true);
             await host.ListenAsync(IPAddress.Loopback, 0);
             await client.ConnectAsync(IPAddress.Loopback, host.Port, host.PairCode);
-            var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            sender.Notice += (_, message) =>
+            // 同机回环的接收端会更新发送端的剪贴板序号，成功通知只适用于序号未变的两端。
+            client.Activities = new SyncActivityStore(Path.Combine(root, "client.json"));
+            host.Activities = new SyncActivityStore(Path.Combine(root, "host.json"));
+            async Task PasteAsync(string path, string destination)
             {
-                if (message == "对方已同步其启用的文件类型。") sent.TrySetResult();
-            };
-            System.Windows.Clipboard.SetDataObject(new DataObject(DataFormats.FileDrop, new[] { source }), true);
-            await sent.Task.WaitAsync(TimeSpan.FromSeconds(8));
-            var clipboard = System.Windows.Clipboard.GetDataObject()!;
-            Assert.Equal("来自 fixture-file-client", LanClipboardSync.DescribeOrigin(clipboard.GetData(LanClipboardSync.OriginFormat)));
-            Assert.Null(await LanClipboardSync.CaptureAsync(clipboard, LanClipboardFileTypes.Text));
-            var start = new ProcessStartInfo("powershell.exe")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-            start.ArgumentList.Add("-NoProfile"); start.ArgumentList.Add("-STA"); start.ArgumentList.Add("-Command");
-            start.ArgumentList.Add("Add-Type -AssemblyName PresentationCore; $f=[System.Windows.Clipboard]::GetFileDropList(); if($f.Count -ne 1 -or !(Test-Path -LiteralPath $f[0])){exit 3}; Copy-Item -LiteralPath $f[0] -Destination $env:LAN_CLIPBOARD_PASTE_FIXTURE");
-            start.Environment["LAN_CLIPBOARD_PASTE_FIXTURE"] = Path.Combine(root, "pasted.txt");
-            using var reader = Process.Start(start)!;
-            await reader.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
-            Assert.True(reader.ExitCode == 0, $"reader exit={reader.ExitCode}: {await reader.StandardError.ReadToEndAsync()}");
+                var done = new TaskCompletionSource<SyncActivity>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var previous = client.Activities.Snapshot().Select(x => x.Id).ToHashSet();
+                void OnChange(object? _, EventArgs args)
+                {
+                    var item = client.Activities.Snapshot().FirstOrDefault(x => x is
+                        { Incoming: false, Kind: SyncKind.Files, ClipboardKind: "files", Active: false } && !previous.Contains(x.Id));
+                    if (item != null) done.TrySetResult(item);
+                }
+                client.Activities.Changed += OnChange;
+                SyncActivity sent;
+                try
+                {
+                    System.Windows.Clipboard.SetDataObject(new DataObject(DataFormats.FileDrop, new[] { path }), true);
+                    sent = await done.Task.WaitAsync(TimeSpan.FromSeconds(8));
+                }
+                finally { client.Activities.Changed -= OnChange; }
+                Assert.Equal(SyncState.Completed, sent.State);
+                Assert.Equal(SyncIssue.None, sent.Issue);
+                var saved = Assert.Single(host.Activities.ReceivedSnapshot(), x => x.Id == sent.Id);
+                Assert.Equal(SyncState.Completed, saved.State);
+                Assert.Equal(SyncIssue.None, saved.Issue);
+                var expected = Path.Combine(saved.Folder, Path.GetFileName(path));
+                Assert.NotEqual(path, expected);
+                var clipboard = System.Windows.Clipboard.GetDataObject()!;
+                Assert.Equal("来自 fixture-file-client", LanClipboardSync.DescribeOrigin(clipboard.GetData(LanClipboardSync.OriginFormat)));
+                Assert.Null(await LanClipboardSync.CaptureAsync(clipboard, sender.FileTypes));
+                var start = new ProcessStartInfo("powershell.exe")
+                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                start.ArgumentList.Add("-NoProfile"); start.ArgumentList.Add("-STA"); start.ArgumentList.Add("-Command");
+                start.ArgumentList.Add("Add-Type -AssemblyName PresentationCore; $f=[System.Windows.Clipboard]::GetFileDropList(); if($f.Count -ne 1 -or $f[0] -cne $env:LAN_CLIPBOARD_EXPECTED -or !(Test-Path -LiteralPath $f[0])){exit 3}; Copy-Item -LiteralPath $f[0] -Destination $env:LAN_CLIPBOARD_PASTE_FIXTURE -Recurse -ErrorAction Stop");
+                start.Environment["LAN_CLIPBOARD_EXPECTED"] = expected;
+                start.Environment["LAN_CLIPBOARD_PASTE_FIXTURE"] = destination;
+                using var reader = Process.Start(start)!;
+                await reader.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                Assert.True(reader.ExitCode == 0, $"reader exit={reader.ExitCode}: {await reader.StandardError.ReadToEndAsync()}");
+            }
+            await PasteAsync(source, Path.Combine(root, "pasted.txt"));
             Assert.Equal("fixture text", File.ReadAllText(Path.Combine(root, "pasted.txt")));
+
+            var tree = Path.Combine(root, "目录 测试");
+            Directory.CreateDirectory(Path.Combine(tree, "nested", "empty"));
+            File.WriteAllText(Path.Combine(tree, "nested", "file.bin"), "nested data");
+            sender.FileTypes = sync.FileTypes = LanClipboardFileTypes.Folders;
+            var pasted = Path.Combine(root, "pasted-tree");
+            await PasteAsync(tree, pasted);
+            Assert.True(Directory.Exists(Path.Combine(pasted, "nested", "empty")));
+            Assert.Equal("nested data", File.ReadAllText(Path.Combine(pasted, "nested", "file.bin")));
+            sender.FileTypes = sync.FileTypes = LanClipboardFileTypes.Text;
 
             var syncDispatcher = Dispatcher.CurrentDispatcher;
             sender.Enabled = false;

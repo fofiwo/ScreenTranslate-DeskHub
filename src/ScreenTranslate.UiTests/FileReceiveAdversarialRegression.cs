@@ -1,4 +1,5 @@
 using System.IO;
+using Uia = System.Windows.Automation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -133,15 +134,69 @@ public sealed partial class ScreenTranslateShellTests
         }
     }
 
+    // Arke 接管 explorer.exe 时不注册 ShellWindows。仅操作对应的测试标签，必须读回完整地址。
+    private static bool VerifyArkeFolder(string folder, ref IntPtr addressRequested, out Uia.InvokePattern? closeTab)
+    {
+        closeTab = null;
+        var leaf = Path.GetFileName(folder);
+        static Uia.AutomationElement? Find(Uia.AutomationElement parent, Uia.ControlType type, string? name = null)
+        {
+            Uia.Condition condition = new Uia.PropertyCondition(Uia.AutomationElement.ControlTypeProperty, type);
+            if (name != null) condition = new Uia.AndCondition(condition,
+                new Uia.PropertyCondition(Uia.AutomationElement.NameProperty, name));
+            return parent.FindFirst(Uia.TreeScope.Descendants, condition);
+        }
+
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("arke"))
+        {
+            using (process)
+            {
+                var handle = process.MainWindowHandle;
+                if (handle == IntPtr.Zero || process.MainWindowTitle != leaf + " - Arke") continue;
+                try
+                {
+                    var root = Uia.AutomationElement.FromHandle(handle);
+                    if (root.Current.ClassName != "ArkeWindow") continue;
+                    var tab = Find(root, Uia.ControlType.TabItem, leaf);
+                    if (tab == null || !(bool)tab.GetCurrentPropertyValue(Uia.SelectionItemPattern.IsSelectedProperty)) continue;
+                    var toolbar = Find(root, Uia.ControlType.ToolBar, "地址栏");
+                    if (toolbar == null) continue;
+                    if (addressRequested != handle)
+                    {
+                        if (Find(root, Uia.ControlType.List, leaf) == null) continue;
+                        var button = Find(toolbar, Uia.ControlType.Button, "单击以输入路径（Ctrl+L）");
+                        if (button == null) continue;
+                        ((Uia.InvokePattern)button.GetCurrentPattern(Uia.InvokePattern.Pattern)).Invoke();
+                        addressRequested = handle;
+                        return false;
+                    }
+                    var address = toolbar.FindFirst(Uia.TreeScope.Descendants, new Uia.AndCondition(
+                        new Uia.PropertyCondition(Uia.AutomationElement.ControlTypeProperty, Uia.ControlType.Edit),
+                        new Uia.PropertyCondition(Uia.ValuePattern.ValueProperty, Path.GetFullPath(folder))));
+                    if (address == null || address.Current.IsOffscreen) continue;
+                    var close = Find(tab, Uia.ControlType.Button, "关闭标签页");
+                    Assert.NotNull(close);
+                    closeTab = (Uia.InvokePattern)close.GetCurrentPattern(Uia.InvokePattern.Pattern);
+                    return true;
+                }
+                catch (Uia.ElementNotAvailableException) { /* 标签切换时 UIA 树会重建。 */ }
+            }
+        }
+        return false;
+    }
+
     private static void VerifyReceivedFolderOpens(ClipboardHistoryWindow window, string folder)
     {
         IntPtr explorer = IntPtr.Zero;
+        var addressRequested = IntPtr.Zero;
+        Uia.InvokePattern? closeArkeTab = null;
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         try
         {
             Visuals<Button>(window).Single(b => Equals(b.Content, "打开保存文件夹")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PumpUntil(() =>
             {
+
                 object windows = shell.Windows();
                 try
                 {
@@ -156,7 +211,7 @@ public sealed partial class ScreenTranslateShellTests
                         }
                         finally { Marshal.FinalReleaseComObject(item); }
                     }
-                    return false;
+                    return VerifyArkeFolder(folder, ref addressRequested, out closeArkeTab);
                 }
                 finally { Marshal.FinalReleaseComObject(windows); }
             });
@@ -164,6 +219,8 @@ public sealed partial class ScreenTranslateShellTests
         }
         finally
         {
+            // 只关闭完整地址匹配的测试标签，不能关闭用户的 Arke 主窗口。
+            closeArkeTab?.Invoke();
             // 只关闭实际路径精确匹配本次临时收件目录的资源管理器窗口。
             if (explorer != IntPtr.Zero) ReceivePostMessage(explorer, 0x10, IntPtr.Zero, IntPtr.Zero);
             Marshal.FinalReleaseComObject(shell);

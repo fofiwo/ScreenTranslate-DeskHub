@@ -235,6 +235,7 @@
       <TextBlock x:Name="SendSelectionHint" Text="尚未添加文件" Style="{StaticResource ProductHint}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
       <DockPanel>
        <Button x:Name="SendFilesButton" DockPanel.Dock="Right" Content="发送文件" Style="{StaticResource ProductButton}" Click="SendToDevice_Click" MinWidth="120" ToolTip="请先添加文件并选择在线接收设备" ToolTipService.ShowOnDisabled="True" Margin="12,0,0,0"/>
+       <Button x:Name="PauseInlineSendButton" DockPanel.Dock="Right" Content="暂停" Style="{StaticResource ProductSecondaryButton}" Click="PauseInlineSend_Click" Visibility="Collapsed" Margin="8,0,0,0"/>
        <Button x:Name="CancelInlineSendButton" DockPanel.Dock="Right" Content="取消传输" Style="{StaticResource ProductSecondaryButton}" Click="CancelInlineSend_Click" Visibility="Collapsed" Margin="8,0,0,0"/>
        <TextBlock Text="对方确认并选择保存目录后传输" TextWrapping="Wrap" Margin="0,0,4,0" Style="{StaticResource ProductHint}" VerticalAlignment="Center"/>
       </DockPanel>

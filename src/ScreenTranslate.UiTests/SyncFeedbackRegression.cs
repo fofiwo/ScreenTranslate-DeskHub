@@ -110,11 +110,15 @@ public sealed partial class ScreenTranslateShellTests
             RaiseDrop(System.Windows.DragDrop.PreviewDropEvent);
             Assert.Single(sources.Items);
             Assert.Contains("无法访问", ((TextBlock)window.FindName("SendSelectionHint")).Text);
-            payload.SetData(System.Windows.DataFormats.FileDrop, Enumerable.Range(0, 101)
-                .Select(i => System.IO.Path.Combine(root, "too-many-" + i)).ToArray());
+            var many = Enumerable.Range(0, 101).Select(i => System.IO.Path.Combine(root, "many-" + i)).ToArray();
+            foreach (var entryPath in many) System.IO.File.WriteAllText(entryPath, "fixture");
+            payload.SetData(System.Windows.DataFormats.FileDrop, many);
+            RaiseDrop(System.Windows.DragDrop.PreviewDropEvent);
+            Assert.Equal(102, sources.Items.Count);
+            ((Button)window.FindName("ClearSendSourcesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            payload.SetData(System.Windows.DataFormats.FileDrop, new[] { droppedFolder });
             RaiseDrop(System.Windows.DragDrop.PreviewDropEvent);
             Assert.Single(sources.Items);
-            Assert.Contains("最多 100 项", ((TextBlock)window.FindName("SendSelectionHint")).Text);
             var standalone = System.IO.Path.Combine(root, "standalone.txt");
             System.IO.File.WriteAllText(standalone, "standalone fixture");
             payload.SetData(System.Windows.DataFormats.FileDrop, new[] { standalone });

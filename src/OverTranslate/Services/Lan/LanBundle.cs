@@ -9,7 +9,7 @@ internal sealed class LanBundle(string path) : IDisposable
     public string Path { get; } = path;
     public void Dispose() { if (File.Exists(Path)) File.Delete(Path); }
 
-    public static Task<LanBundle> CreateAsync(string[] paths, CancellationToken token, bool clipboardFiles = false) => Task.Run(async () =>
+    public static Task<LanBundle> CreateAsync(string[] paths, CancellationToken token, bool clipboardFiles = false, bool folders = false) => Task.Run(async () =>
     {
         if (paths.Length is < 1 or > 100) throw new InvalidDataException("请选择 1–100 个文件或文件夹。");
         var temporary = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "screentranslate-" + Guid.NewGuid().ToString("N") + ".zip");
@@ -23,13 +23,15 @@ internal sealed class LanBundle(string path) : IDisposable
             void Add(string source, string name)
             {
                 token.ThrowIfCancellationRequested();
+                if (clipboardFiles && entries.Count >= LanClipboardFiles.MaxCount)
+                    throw new InvalidDataException("自动同步每批最多 100 项，含子文件和目录。");
                 if (entries.Count >= MaxEntries) throw new InvalidDataException("一次最多发送 10000 个文件和文件夹。");
                 ValidateEntry(name);
                 if (!names.Add(name)) throw new InvalidDataException("所选项目存在同名或重复路径，请分批发送。");
                 var attributes = File.GetAttributes(source);
                 if ((attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("暂不支持符号链接或目录联接，请选择实际文件。");
                 var directory = (attributes & FileAttributes.Directory) != 0;
-                if (directory && clipboardFiles) throw new InvalidDataException("剪贴板同步只支持文件。");
+                if (directory && clipboardFiles && !folders) throw new InvalidDataException("未开启文件夹同步。");
                 entries.Add((source, name, directory));
                 if (directory)
                 {
@@ -95,15 +97,18 @@ internal sealed class LanBundle(string path) : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 var parts = ValidateEntry(entry.FullName);
-                if (clipboardTypes.HasValue && (parts.Length != 1 || entry.FullName.EndsWith('/')))
-                    throw new InvalidDataException("剪贴板同步只支持平铺文件。");
+                var inFolder = parts.Length > 1 || entry.FullName.EndsWith('/');
+                if (entry.FullName.EndsWith('/') && entry.Length != 0)
+                    throw new InvalidDataException("目录条目不能包含数据。");
                 if (!names.Add(string.Join('/', parts)) || ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000
                     || (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
                     throw new InvalidDataException("不接受重复路径或符号链接。");
                 total = checked(total + entry.Length);
                 if (total > (clipboardTypes.HasValue ? LanClipboardFiles.MaxBytes : LanProtocol.MaxFile))
                     throw new InvalidDataException("解包大小超过上限。");
-                if (clipboardTypes is null || LanClipboardFiles.Allows(clipboardTypes.Value, entry.FullName))
+                if (clipboardTypes is null || (inFolder
+                    ? clipboardTypes.Value.HasFlag(LanClipboardFileTypes.Folders)
+                    : LanClipboardFiles.Allows(clipboardTypes.Value, entry.FullName)))
                 {
                     accepted.Add((entry, parts));
                     acceptedBytes += entry.Length;

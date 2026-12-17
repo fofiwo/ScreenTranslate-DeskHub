@@ -61,7 +61,7 @@
    </StackPanel>
   </Grid>
   <TextBlock Text="复制文件自动同步" FontWeight="SemiBold" Margin="0,0,0,6"/>
-  <TextBlock Text="配对连接后，在两台电脑为彼此勾选文件类型。资源管理器中按 Ctrl+C 后，两端均勾选的文件会保存到对方的接收文件夹，对方可直接按 Ctrl+V。每批最多 100 个文件、256 MB。设置随记住的设备保存。"
+  <TextBlock Text="配对连接后，在两台电脑为彼此勾选文件类型。资源管理器中按 Ctrl+C 后，两端均勾选的文件会保存到对方的接收文件夹，对方可直接按 Ctrl+V。文件夹包含所有类型的文件。新版设备可在同步记录中暂停、继续或取消发送。设置随记住的设备保存。"
              TextWrapping="Wrap" Foreground="{DynamicResource AppTextSecondary}" Margin="0,0,0,8"/>
   <WrapPanel x:Name="ClipboardFileTypesPanel" Margin="0,0,0,14">
    <CheckBox Content="图片" Tag="Images" ToolTip="PNG、JPG、GIF、BMP、WebP、TIFF、HEIC、AVIF" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
@@ -70,6 +70,7 @@
    <CheckBox Content="压缩包" Tag="Archives" ToolTip="ZIP、7Z、RAR、TAR、GZ" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
    <CheckBox Content="音频" Tag="Audio" ToolTip="MP3、WAV、FLAC、M4A、OGG、AAC" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
    <CheckBox Content="视频" Tag="Video" ToolTip="MP4、MOV、MKV、AVI、WebM、WMV" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
+   <CheckBox Content="文件夹" Tag="Folders" ToolTip="两端勾选后同步整个文件夹，含空目录和所有类型的文件（包括可执行文件）。" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,6" Checked="ClipboardFileTypes_Changed" Unchecked="ClipboardFileTypes_Changed"/>
   </WrapPanel>
   <Expander Style="{StaticResource ProductExpander}" Header="同步规则" Margin="0,0,0,16">
    <TextBlock Text="两端都需开启对应内容。剪贴板不补传离线记录；资料库首次合并，后续修改、删除双向同步，冲突保留副本。已记住的设备会自动重连；手动断开后暂停重连。防火墙仅允许专用网络。" TextWrapping="Wrap" Margin="22,8,0,0" Foreground="{DynamicResource AppTextSecondary}"/>
@@ -89,6 +90,7 @@
     <TextBlock Text="也可在剪贴板直接拖入；对方确认后选择保存目录。" Margin="0,8,0,12" Foreground="{DynamicResource AppTextSecondary}" TextAlignment="Center"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
      <Button x:Name="ChooseFilesButton" Content="选择文件发送" Style="{StaticResource ProductButton}" Click="ChooseFiles_Click"/>
+     <Button x:Name="PauseFilesButton" Content="暂停" Style="{StaticResource ProductSecondaryButton}" Click="PauseFiles_Click" Margin="8,0,0,0" IsEnabled="False"/>
      <Button x:Name="CancelFilesButton" Content="取消传输" Style="{StaticResource ProductSecondaryButton}" Click="CancelFiles_Click" Margin="8,0,0,0" IsEnabled="False"/>
     </StackPanel>
    </StackPanel>
