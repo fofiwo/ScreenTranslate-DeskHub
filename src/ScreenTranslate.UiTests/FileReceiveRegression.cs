@@ -71,7 +71,9 @@ public sealed partial class ScreenTranslateShellTests
                 Assert.Equal("设备与同步", ((ListBoxItem)window.FindName("SyncTab")).Content);
                 Assert.DoesNotContain(System.Windows.Application.Current.Windows.Cast<Window>(), w => w.GetType().Name == "FileReceiveWindow");
                 var card = Assert.IsType<FileReceiveCard>(pending.Children[0]);
-                Assert.False(((Button)card.FindName("AcceptButton")).IsEnabled);
+                Assert.Equal(state == "minimized", ((Button)card.FindName("AcceptButton")).IsEnabled);
+                if (state == "minimized")
+                    Assert.Equal(receive, ((TextBlock)card.FindName("FolderText")).Text);
                 Assert.Throws<InvalidDataException>(() => card.SelectFolder(@"\\server\share"));
                 cover.Show(); cover.Activate();
                 PumpUntil(() => !window.IsActive);
@@ -93,6 +95,7 @@ public sealed partial class ScreenTranslateShellTests
                 if (state == "hidden")
                 {
                     Render(window, "file-receive-inline-light", 560, 700);
+                    card.SelectFolder(root);
                     Click(card, "RejectButton"); Complete(sending); Assert.False(sending.Result);
                 }
                 else if (state == "visible")
@@ -114,6 +117,12 @@ public sealed partial class ScreenTranslateShellTests
                 }
                 else
                 {
+                    var missing = Directory.CreateDirectory(Path.Combine(root, "removed-folder"));
+                    card.SelectFolder(missing.FullName);
+                    missing.Delete();
+                    Click(card, "AcceptButton");
+                    Assert.False(card.Decision.IsCompleted);
+                    Assert.False(((Button)card.FindName("AcceptButton")).IsEnabled);
                     window.Width = 460; window.Height = 400;
                     ApplyTheme(System.Windows.Application.Current, "Dark");
                     window.UpdateLayout(); ((Button)card.FindName("RejectButton")).BringIntoView(); window.UpdateLayout();
@@ -128,11 +137,15 @@ public sealed partial class ScreenTranslateShellTests
             }
             window.SetWindowPinned(true);
             using var cancelled = new CancellationTokenSource();
-            var first = ClipboardHistoryWindow.ConfirmIncomingFilesAsync("电脑 A", new("file-offer", Name: new string('长', 600), Length: 1024), receive, cancelled.Token);
+            var rememberedPath = Path.Combine(root, "attention-prefs.json.manual-folder");
+            Assert.Equal(receive, File.ReadAllText(rememberedPath));
+            File.WriteAllText(rememberedPath, Path.Combine(root, "removed-folder"));
+            var first = ClipboardHistoryWindow.ConfirmIncomingFilesAsync("电脑 A", new("file-offer", Name: new string('长', 600), Length: 1024), receive, cancelled.Token, rememberedPath);
             var second = ClipboardHistoryWindow.ConfirmIncomingFilesAsync("电脑 B", new("file-offer", Name: "second.zip", Length: 0), receive, CancellationToken.None);
             Assert.Equal(2, pending.Children.Count);
             window.UpdateLayout();
             var longCard = (FileReceiveCard)pending.Children[0];
+            Assert.False(((Button)longCard.FindName("AcceptButton")).IsEnabled);
             var folderText = (TextBlock)longCard.FindName("FolderText");
             folderText.Text = @"C:\fixture\" + string.Concat(Enumerable.Repeat(@"很长的目录\", 60));
             window.UpdateLayout();
