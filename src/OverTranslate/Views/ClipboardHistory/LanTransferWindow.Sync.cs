@@ -54,7 +54,8 @@ public partial class LanTransferWindow
         var confirmation = await Dispatcher.InvokeAsync(() =>
         {
             if (_shutdown || token.IsCancellationRequested) return Task.FromResult<string?>(null);
-            return ClipboardHistoryWindow.ConfirmIncomingFilesAsync(_node.PeerName, header, _preferences.ReceiveFolder, token);
+            return ClipboardHistoryWindow.ConfirmIncomingFilesAsync(_node.PeerName, header, _preferences.ReceiveFolder, token,
+                _preferencesPath + ".manual-folder");
         });
         return await confirmation;
     }

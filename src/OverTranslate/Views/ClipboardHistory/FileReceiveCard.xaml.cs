@@ -78,7 +78,15 @@ public partial class FileReceiveCard : System.Windows.Controls.UserControl
     private void Accept_Click(object sender, RoutedEventArgs e)
     {
         UpdateRemaining(DateTimeOffset.UtcNow);
-        if (_folder is not null) _decision.TrySetResult(_folder);
+        if (Decision.IsCompleted || _folder is null) return;
+        if (!Directory.Exists(_folder))
+        {
+            _folder = null;
+            FolderText.Text = "请重新选择保存目录";
+            AcceptButton.IsEnabled = false;
+            return;
+        }
+        _decision.TrySetResult(_folder);
         if (Decision.IsCompleted) _countdown.Stop();
     }
 

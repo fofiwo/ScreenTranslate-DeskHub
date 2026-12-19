@@ -14,7 +14,7 @@ public partial class ClipboardHistoryWindow
     private const int ReceivedPageSize = 50;
     private bool HasIncomingFiles => IncomingRequestsPanel.Children.Count > 0;
 
-    internal static async Task<string?> ConfirmIncomingFilesAsync(string peer, LanHeader offer, string initialDirectory, CancellationToken token)
+    internal static async Task<string?> ConfirmIncomingFilesAsync(string peer, LanHeader offer, string initialDirectory, CancellationToken token, string? folderPath = null)
     {
         if (token.IsCancellationRequested) return null;
         if (_current is null)
@@ -24,14 +24,22 @@ public partial class ClipboardHistoryWindow
             if (token.IsCancellationRequested || version != _openVersion && _current is null) return null;
             _current ??= new ClipboardHistoryWindow(store, managePosition: true);
         }
-        return await _current.ReceiveFilesAsync(peer, offer, initialDirectory, token);
+        return await _current.ReceiveFilesAsync(peer, offer, initialDirectory, token, folderPath);
     }
 
-    private async Task<string?> ReceiveFilesAsync(string peer, LanHeader offer, string initialDirectory, CancellationToken token)
+    private async Task<string?> ReceiveFilesAsync(string peer, LanHeader offer, string initialDirectory, CancellationToken token, string? folderPath = null)
     {
         if (_closed || token.IsCancellationRequested) return null;
         if (!IsVisible || WindowState == WindowState.Minimized) _pasteTarget = OriginalApplicationPaste.CaptureTarget();
         var card = new FileReceiveCard(peer, offer, initialDirectory);
+        if (folderPath is not null && File.Exists(folderPath))
+        {
+            try { card.SelectFolder(File.ReadAllText(folderPath)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or NotSupportedException)
+            {
+                // 目录已失效时保留手动选择，避免静默改存到其他位置。
+            }
+        }
         if (!HasIncomingFiles) _receiveWasInTaskbar = ShowInTaskbar;
         IncomingRequestsPanel.Children.Add(card);
         UpdateReceiveAttention();
@@ -46,7 +54,26 @@ public partial class ClipboardHistoryWindow
             KeyboardForeground.Activate(this);
             System.Media.SystemSounds.Exclamation.Play();
             var folder = await card.Decision;
-            return token.IsCancellationRequested ? null : folder;
+            if (token.IsCancellationRequested || folder is null) return null;
+            if (folderPath is not null)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(folderPath))!);
+                    var temporary = folderPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllText(temporary, folder);
+                        File.Move(temporary, folderPath, overwrite: true);
+                    }
+                    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    ReceiveErrorText.Text = "未能记住保存目录，本次仍按所选位置接收。";
+                }
+            }
+            return folder;
         }
         finally
         {
